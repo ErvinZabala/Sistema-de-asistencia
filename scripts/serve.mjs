@@ -16,7 +16,7 @@ const tipos = {
   '.svg': 'image/svg+xml', '.ico': 'image/x-icon',
 };
 
-createServer(async (req, res) => {
+const servidor = createServer(async (req, res) => {
   try {
     const ruta = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     let archivo = normalize(join(raiz, ruta));
@@ -28,4 +28,22 @@ createServer(async (req, res) => {
   } catch {
     res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }).end('No encontrado');
   }
-}).listen(puerto, () => console.log(`Sirviendo ${raiz} en http://localhost:${puerto}`));
+});
+
+// Si el puerto está ocupado (p. ej. otra instancia ya corriendo), prueba el siguiente.
+const MAX_INTENTOS = 10;
+let intento = 0;
+servidor.on('error', (error) => {
+  if (error.code === 'EADDRINUSE' && intento < MAX_INTENTOS) {
+    console.log(`El puerto ${puerto + intento} está ocupado, probando ${puerto + intento + 1}…`);
+    intento += 1;
+    servidor.listen(puerto + intento);
+    return;
+  }
+  console.error(`No se pudo iniciar el servidor: ${error.message}`);
+  process.exit(1);
+});
+servidor.on('listening', () => {
+  console.log(`\n  Gestor de Asistencias listo en  http://localhost:${servidor.address().port}\n  (Ctrl + C para detener)\n`);
+});
+servidor.listen(puerto);
