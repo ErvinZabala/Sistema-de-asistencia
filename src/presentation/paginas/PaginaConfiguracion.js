@@ -37,7 +37,6 @@ export class PaginaConfiguracion {
     this.raiz.innerHTML = html`
       <section class="encabezado-pagina">
         <div>
-          <p class="sobretitulo">${inst.nombreTipo}</p>
           <h1>Configuración</h1>
           <p class="texto-tenue">Cada institución define sus propias reglas: no existe un porcentaje único para colegios y universidades.</p>
         </div>

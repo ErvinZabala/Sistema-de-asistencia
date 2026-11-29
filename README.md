@@ -215,6 +215,28 @@ Este proyecto tiene instalada la skill [Modern Web Guidance](https://developer.c
 npx modern-web-guidance@latest legacy-scan .   # → 0 findings
 ```
 
+### Diseño y movimiento (Impeccable, Emil Kowalski y Taste Skill)
+
+La interfaz se auditó con tres skills de diseño instaladas en el proyecto: [Impeccable](https://github.com/pbakaus/impeccable) en modo *Operate* (interfaz de producto), las skills de [Emil Kowalski](https://github.com/emilkowalski/skills) (`emil-design-eng`, `mobile-native`, `improve-animations`, `review-animations`) y [Taste Skill](https://github.com/Leonxlnx/taste-skill). Cambios principales:
+
+| Antes | Después | Por qué |
+| --- | --- | --- |
+| Sobretítulo en mayúsculas encima de cada `h1` | El dato pasa a la línea de contexto bajo el título | Impeccable prohíbe el *eyebrow* sobre un encabezado: el título se sostiene solo |
+| 4 tarjetas de KPI con ícono y anillo de progreso | Una franja de indicadores con divisores; el % toma color según el umbral | Evita la plantilla "tarjetas iguales con ícono" y el anillo que repetía el número |
+| Barra de color a un costado (estudiante, bloques de horario) | Borde completo teñido por estado | La barra lateral en una caja redondeada es un recurso genérico |
+| Borde + sombra en paneles y tarjetas | Solo borde; la sombra queda para diálogo y notificaciones | Elevación declarada una sola vez |
+| Íconos con caracteres ✓ ✕ ◷ ✉ | Íconos SVG del mismo trazo | Glifos Unicode no son un sistema de íconos |
+| Fundido de 250 ms en cada cambio de página | Sin animación | Acción frecuente: el producto carga directo a la tarea |
+| `translateY(1px)` al presionar | `scale(0.97)` en 160 ms con `cubic-bezier(0.23, 1, 0.32, 1)` | Respuesta al presionar que se siente inmediata |
+| Diálogo con `@keyframes` | Transición con `@starting-style`: entra en 200 ms y sale en 140 ms | Interrumpible y con salida más rápida que la entrada |
+| Toast que entra desde abajo y sale hacia un costado | Entra y sale por el mismo lado (400 ms); el tiempo se pausa con la pestaña oculta o el mouse encima | Coherencia espacial y principios de Sonner |
+| Barras y anillos animando su ancho | Datos sin animación | Los datos funcionales no se animan; `width` dispara layout |
+| `:hover` en todos los dispositivos | `@media (hover: hover) and (pointer: fine)` | En pantallas táctiles el hover queda "pegado" tras tocar |
+| Controles de 32–40 px en celular | Mínimo 44 px con `pointer: coarse` | Tamaño táctil recomendado |
+| Movimiento reducido = todo a 0 ms | Se quitan los desplazamientos y se mantienen los fundidos | Reducir no es eliminar |
+| Selección, cursor y scrollbar por defecto | `::selection`, `caret-color`, `accent-color`, `scrollbar-color` y `tabular-nums` con la paleta | Las superficies del navegador también son diseño |
+| Un solo `theme-color`, sin zona segura | `theme-color` por tema, `viewport-fit=cover` y `env(safe-area-inset-bottom)` en la barra fija | Se siente nativo en el celular |
+
 ### Capturas para el portafolio
 
 ```bash

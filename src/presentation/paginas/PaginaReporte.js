@@ -1,5 +1,5 @@
 import { html } from '../util/html.js';
-import { anillo, avatar, barraProgreso, formatearFecha, formatearFechaCorta, formatearPorcentaje, nivel } from '../util/formato.js';
+import { avatar, barraProgreso, formatearFecha, formatearFechaCorta, formatearPorcentaje, nivel } from '../util/formato.js';
 import { iconos } from '../util/iconos.js';
 import { mensajeDeError } from '../util/errores.js';
 import { notificar } from '../componentes/notificaciones.js';
@@ -33,9 +33,8 @@ export class PaginaReporte {
 
       <section class="encabezado-pagina encabezado-pagina--acciones">
         <div>
-          <p class="sobretitulo">Reporte de asistencia</p>
           <h1>${curso.nombre}${curso.asignatura && curso.paralelo ? html` <span class="titulo-paralelo">${curso.etiquetaCurso} ${curso.paralelo}</span>` : ""}</h1>
-          <p class="texto-tenue">${curso.docente} · ${r.sesionesRegistradas} clases registradas${r.ultimaSesion ? ` · última el ${formatearFecha(r.ultimaSesion, { day: 'numeric', month: 'long' })}` : ''}</p>
+          <p class="texto-tenue">Reporte de asistencia · ${curso.docente} · ${r.sesionesRegistradas} clases registradas${r.ultimaSesion ? ` · última el ${formatearFecha(r.ultimaSesion, { day: 'numeric', month: 'long' })}` : ''}</p>
         </div>
         <div class="fila">
           <a class="boton boton--secundario" href="#/curso/${curso.id}">${iconos.check} Tomar asistencia</a>
@@ -44,25 +43,13 @@ export class PaginaReporte {
       </section>
 
       <section class="kpis" aria-label="Indicadores del curso">
-        <article class="kpi">
-          ${anillo(r.porcentajePromedio, u, 56)}
-          <div><p class="kpi__valor">${formatearPorcentaje(r.porcentajePromedio)}</p><p class="kpi__etiqueta">Asistencia promedio</p></div>
-        </article>
-        <article class="kpi">
-          <span class="kpi__icono">${iconos.calendario}</span>
-          <div><p class="kpi__valor">${r.sesionesRegistradas}</p><p class="kpi__etiqueta">Clases registradas</p></div>
-        </article>
-        <article class="kpi ${r.estudiantesEnRiesgo ? 'kpi--peligro' : ''}">
-          <span class="kpi__icono">${iconos.alerta}</span>
-          <div><p class="kpi__valor">${r.estudiantesEnRiesgo} / ${r.totalEstudiantes}</p><p class="kpi__etiqueta">En riesgo (&lt; ${u}%)</p></div>
-        </article>
-        <article class="kpi">
-          <span class="kpi__icono kpi__icono--exito">${iconos.check}</span>
-          <div>
-            <p class="kpi__valor kpi__valor--texto">${r.mejorAsistencia ? r.mejorAsistencia.nombre : '—'}</p>
-            <p class="kpi__etiqueta">Mejor asistencia ${r.mejorAsistencia ? `(${formatearPorcentaje(r.mejorAsistencia.porcentaje)})` : ''}</p>
-          </div>
-        </article>
+        <div class="kpi"><p class="kpi__valor texto-${nivel(r.porcentajePromedio, u)}">${formatearPorcentaje(r.porcentajePromedio)}</p><p class="kpi__etiqueta">Asistencia promedio</p></div>
+        <div class="kpi"><p class="kpi__valor">${r.sesionesRegistradas}</p><p class="kpi__etiqueta">Clases registradas</p></div>
+        <div class="kpi ${r.estudiantesEnRiesgo ? 'kpi--peligro' : ''}"><p class="kpi__valor">${r.estudiantesEnRiesgo} / ${r.totalEstudiantes}</p><p class="kpi__etiqueta">En riesgo (&lt; ${u}%)</p></div>
+        <div class="kpi">
+          <p class="kpi__valor kpi__valor--texto">${r.mejorAsistencia ? r.mejorAsistencia.nombre : '—'}</p>
+          <p class="kpi__etiqueta">Mejor asistencia${r.mejorAsistencia ? ` (${formatearPorcentaje(r.mejorAsistencia.porcentaje)})` : ''}</p>
+        </div>
       </section>
 
       <section class="panel" aria-labelledby="titulo-tendencia">

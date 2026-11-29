@@ -66,7 +66,7 @@ class EstudianteAsistencia extends HTMLElement {
               ${ESTADOS.map((e) => html`
                 <button type="button" role="radio" class="segmentado__opcion segmentado__opcion--${e}"
                   data-estado="${e}" aria-checked="${e === estado}" ${this._editable ? '' : 'disabled'}>
-                  <span aria-hidden="true">${ICONOS_ESTADO[e]}</span> ${ETIQUETAS_ESTADO[e]}
+                  ${ICONOS_ESTADO[e]} ${ETIQUETAS_ESTADO[e]}
                 </button>`)}
             </div>`}
 

@@ -70,7 +70,6 @@ export class PaginaHorario {
     this.raiz.innerHTML = html`
       <section class="encabezado-pagina encabezado-pagina--acciones">
         <div>
-          <p class="sobretitulo">${d.institucion.nombre}</p>
           <h1>Horario semanal</h1>
           <p class="texto-tenue">${d.periodo ? `${d.periodo.nombre}: del ${formatearFecha(d.periodo.inicio, { day: 'numeric', month: 'long' })} al ${formatearFecha(d.periodo.fin, { day: 'numeric', month: 'long', year: 'numeric' })}` : 'Sin periodo registrado'} · ${d.bloques.length} bloques de clase</p>
         </div>

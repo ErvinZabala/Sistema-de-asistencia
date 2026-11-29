@@ -1,6 +1,7 @@
 import { html, rutaImagen } from '../util/html.js';
 import { anillo, ETIQUETAS_ESTADO, formatearFecha, formatearHora, formatearPorcentaje, portada, resumenHorario } from '../util/formato.js';
 import { abrirGestorHorario } from '../componentes/gestorHorario.js';
+import { movimientoReducido } from '../util/movimiento.js';
 import { iconos } from '../util/iconos.js';
 import { mensajeDeError } from '../util/errores.js';
 import { abrirDialogo, confirmar } from '../componentes/dialogo.js';
@@ -78,9 +79,8 @@ export class PaginaCurso {
       <section class="cabecera-curso">
         <span class="cabecera-curso__imagen">${portada(v.curso)}</span>
         <div class="cabecera-curso__texto">
-          ${contexto ? html`<p class="sobretitulo sobretitulo--chico">${contexto}</p>` : ''}
           <h1>${v.curso.nombre}${v.curso.asignatura && v.curso.paralelo ? html` <span class="titulo-paralelo">${v.curso.etiquetaCurso} ${v.curso.paralelo}</span>` : ''}</h1>
-          <p class="texto-tenue">${v.curso.docente} · ${v.curso.totalEstudiantes}/${v.curso.cupo} estudiantes${v.curso.aula ? ` · ${v.curso.aula.nombre}` : ''}</p>
+          <p class="texto-tenue">${contexto ? `${contexto} · ` : ''}${v.curso.docente} · ${v.curso.totalEstudiantes}/${v.curso.cupo} estudiantes${v.curso.aula ? ` · ${v.curso.aula.nombre}` : ''}</p>
           <p class="texto-mini texto-tenue cabecera-curso__horario">${iconos.reloj} ${resumenHorario(v.curso.horario)}</p>
         </div>
         <div class="cabecera-curso__acciones">
@@ -273,7 +273,7 @@ export class PaginaCurso {
         this.filtro = { texto: '', estado: 'todos' };
         this.#aplicarFiltro();
         const primera = [...this.raiz.querySelectorAll('estudiante-asistencia')].find((t) => t.estudianteId === ids[0]);
-        primera?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        primera?.scrollIntoView({ behavior: movimientoReducido() ? 'auto' : 'smooth', block: 'center' });
         primera?.querySelector('textarea')?.focus({ preventScroll: true });
       }
       notificar(mensajeDeError(error), 'error');

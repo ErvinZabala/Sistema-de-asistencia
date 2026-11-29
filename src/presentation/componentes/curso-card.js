@@ -20,9 +20,8 @@ class CursoCard extends HTMLElement {
           ${c.paralelo ? html`<span class="curso-card__paralelo">${c.etiquetaCurso} ${c.paralelo}</span>` : ''}
         </a>
         <div class="curso-card__cuerpo">
-          ${subtitulo ? html`<p class="sobretitulo sobretitulo--chico">${subtitulo}</p>` : ''}
           <h3 class="curso-card__titulo"><a href="#/curso/${c.id}">${c.nombre}</a></h3>
-          <p class="texto-tenue">${c.docente}</p>
+          <p class="texto-tenue">${subtitulo ? `${subtitulo} · ` : ''}${c.docente}</p>
           <ul class="curso-card__datos">
             <li><strong>${c.totalEstudiantes}</strong>/${c.cupo} estudiantes</li>
             <li><strong>${c.sesionesRegistradas}</strong> clases</li>

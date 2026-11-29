@@ -1,5 +1,6 @@
 import { html } from '../util/html.js';
 import { mensajeDeError } from '../util/errores.js';
+import { iconos } from '../util/iconos.js';
 
 let contador = 0;
 
@@ -34,7 +35,7 @@ export function abrirDialogo({ titulo, cuerpo, acciones = [], alEnviar = null, c
       <form method="dialog" class="dialogo__form" novalidate>
         <header class="dialogo__cabecera">
           <h2 id="${idTitulo}">${titulo}</h2>
-          <button class="boton-icono" value="" formnovalidate aria-label="Cerrar">✕</button>
+          <button class="boton-icono" value="" formnovalidate aria-label="Cerrar">${iconos.cerrar}</button>
         </header>
         <div class="dialogo__cuerpo">${cuerpo}</div>
         <p class="dialogo__error" role="alert" hidden></p>
@@ -98,7 +99,8 @@ export function abrirDialogo({ titulo, cuerpo, acciones = [], alEnviar = null, c
     activarCierreExterno(dialogo);
     dialogo.addEventListener('close', () => {
       resolve(dialogo.returnValue || null);
-      dialogo.remove();
+      // Deja terminar la transición de salida (140 ms) antes de quitarlo del DOM.
+      setTimeout(() => dialogo.remove(), 200);
     });
 
     document.body.append(dialogo);

@@ -1,5 +1,5 @@
 import { html } from '../util/html.js';
-import { anillo, avatar, formatearFecha, formatearPorcentaje, plural } from '../util/formato.js';
+import { avatar, formatearFecha, formatearPorcentaje, nivel, plural } from '../util/formato.js';
 import { iconos } from '../util/iconos.js';
 
 /** Controlador de la vista "Panel": KPIs, clases de hoy, cursos y alertas de la institución activa. */
@@ -19,29 +19,16 @@ export class PaginaInicio {
     raiz.innerHTML = html`
       <section class="encabezado-pagina">
         <div>
-          <p class="sobretitulo">${formatearFecha(this.reloj.hoy())} · ${inst.nombreTipo}</p>
           <h1>${inst.nombre}</h1>
-          <p class="texto-tenue">Registra la asistencia, detecta a tiempo a los estudiantes en riesgo y exporta reportes. Política: riesgo bajo el ${g.umbralRiesgo}%${inst.politica.tardanzasPorFalta ? ` · ${inst.politica.tardanzasPorFalta} tardanzas = 1 falta` : ''}.</p>
+          <p class="texto-tenue">${inst.nombreTipo} · ${formatearFecha(this.reloj.hoy())}. En riesgo bajo el ${g.umbralRiesgo}%${inst.politica.tardanzasPorFalta ? `; ${inst.politica.tardanzasPorFalta} tardanzas cuentan como 1 falta` : ''}.</p>
         </div>
       </section>
 
       <section class="kpis" aria-label="Indicadores generales">
-        <article class="kpi">
-          <span class="kpi__icono">${iconos.libro}</span>
-          <div><p class="kpi__valor">${g.totalCursos}</p><p class="kpi__etiqueta">${et.cursos} activos</p></div>
-        </article>
-        <article class="kpi">
-          <span class="kpi__icono">${iconos.usuarios}</span>
-          <div><p class="kpi__valor">${g.totalEstudiantes}</p><p class="kpi__etiqueta">Estudiantes</p></div>
-        </article>
-        <article class="kpi">
-          ${anillo(g.porcentajePromedio, g.umbralRiesgo, 56)}
-          <div><p class="kpi__valor">${formatearPorcentaje(g.porcentajePromedio)}</p><p class="kpi__etiqueta">Asistencia promedio</p></div>
-        </article>
-        <article class="kpi ${g.estudiantesEnRiesgo ? 'kpi--peligro' : ''}">
-          <span class="kpi__icono">${iconos.alerta}</span>
-          <div><p class="kpi__valor">${g.estudiantesEnRiesgo}</p><p class="kpi__etiqueta">En riesgo (&lt; ${g.umbralRiesgo}%)</p></div>
-        </article>
+        <div class="kpi"><p class="kpi__valor">${g.totalCursos}</p><p class="kpi__etiqueta">${et.cursos} activos</p></div>
+        <div class="kpi"><p class="kpi__valor">${g.totalEstudiantes}</p><p class="kpi__etiqueta">Estudiantes</p></div>
+        <div class="kpi"><p class="kpi__valor texto-${nivel(g.porcentajePromedio, g.umbralRiesgo)}">${formatearPorcentaje(g.porcentajePromedio)}</p><p class="kpi__etiqueta">Asistencia promedio</p></div>
+        <div class="kpi ${g.estudiantesEnRiesgo ? 'kpi--peligro' : ''}"><p class="kpi__valor">${g.estudiantesEnRiesgo}</p><p class="kpi__etiqueta">En riesgo (&lt; ${g.umbralRiesgo}%)</p></div>
       </section>
 
       <section class="panel clases-hoy" aria-labelledby="titulo-hoy">

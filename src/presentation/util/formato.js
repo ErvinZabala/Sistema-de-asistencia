@@ -1,4 +1,5 @@
 import { html, crudo, rutaImagen } from './html.js';
+import { iconos } from './iconos.js';
 
 export const ETIQUETAS_ESTADO = {
   presente: 'Presente',
@@ -7,11 +8,12 @@ export const ETIQUETAS_ESTADO = {
   licencia: 'Licencia',
 };
 
+/** Íconos SVG (un solo trazo y grosor) para cada estado; nunca glifos Unicode. */
 export const ICONOS_ESTADO = {
-  presente: '✓',
-  tardanza: '◷',
-  ausente: '✕',
-  licencia: '✉',
+  presente: iconos.check,
+  tardanza: iconos.reloj,
+  ausente: iconos.cerrar,
+  licencia: iconos.documento,
 };
 
 const fechaComoDate = (iso) => {

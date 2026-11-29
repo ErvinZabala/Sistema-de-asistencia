@@ -5,6 +5,7 @@ import { mensajeDeError } from '../util/errores.js';
 import { abrirDialogo, campos, confirmar } from '../componentes/dialogo.js';
 import { abrirGestorHorario } from '../componentes/gestorHorario.js';
 import { notificar } from '../componentes/notificaciones.js';
+import { movimientoReducido } from '../util/movimiento.js';
 
 const fechaCorta = (iso) => formatearFecha(iso, { day: 'numeric', month: 'short', year: 'numeric' });
 
@@ -162,7 +163,6 @@ export class PaginaEstructura {
     this.raiz.innerHTML = html`
       <section class="encabezado-pagina">
         <div>
-          <p class="sobretitulo">${inst.nombreTipo}</p>
           <h1>Estructura académica</h1>
           <p class="texto-tenue">Configura cómo está organizada ${inst.nombre}: ${secciones.map((s) => s.titulo.toLowerCase()).join(', ')}.</p>
         </div>
@@ -205,7 +205,7 @@ export class PaginaEstructura {
       })}`;
 
     this.raiz.querySelectorAll('[data-ir]').forEach((b) => b.addEventListener('click', () => {
-      this.raiz.querySelector(`#seccion-${b.dataset.ir}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      this.raiz.querySelector(`#seccion-${b.dataset.ir}`)?.scrollIntoView({ behavior: movimientoReducido() ? 'auto' : 'smooth', block: 'start' });
     }));
     this.raiz.querySelectorAll('[data-agregar]').forEach((b) => b.addEventListener('click', () => {
       this.#agregar(secciones.find((s) => s.tipo === b.dataset.agregar));
