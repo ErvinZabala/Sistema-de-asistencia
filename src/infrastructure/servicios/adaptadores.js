@@ -1,4 +1,20 @@
-import { Reloj, GeneradorId, ServicioDescarga } from '../../application/puertos/index.js';
+import { Reloj, GeneradorId, ServicioDescarga, Preferencias } from '../../application/puertos/index.js';
+
+/** Preferencias del usuario guardadas junto al resto de datos locales. */
+export class PreferenciasLocales extends Preferencias {
+  constructor(almacenamiento) {
+    super();
+    this.almacenamiento = almacenamiento;
+  }
+
+  obtener(clave, porDefecto = null) {
+    return this.almacenamiento.leer('preferencias', {})[clave] ?? porDefecto;
+  }
+
+  guardar(clave, valor) {
+    this.almacenamiento.escribir('preferencias', { ...this.almacenamiento.leer('preferencias', {}), [clave]: valor });
+  }
+}
 
 const dosDigitos = (n) => String(n).padStart(2, '0');
 

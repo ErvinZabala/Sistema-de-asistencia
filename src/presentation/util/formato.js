@@ -47,6 +47,34 @@ export function nivel(porcentaje, umbral = 80) {
 
 export const plural = (n, palabra) => `${n} ${palabra}${n === 1 ? '' : 's'}`;
 
+const DIAS_CORTOS = ['', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+
+/** "Lun–Vie 08:00–12:30" o "Lun y Mié 08:00–09:30" o "Vie 10:00–11:30 · Sáb 08:00–09:30". */
+export function resumenHorario(horario) {
+  if (!horario?.length) return 'Sin horario';
+  const grupos = new Map();
+  horario.forEach((b) => {
+    const clave = `${b.inicio}–${b.fin}`;
+    grupos.set(clave, [...(grupos.get(clave) ?? []), b.dia]);
+  });
+  return [...grupos].map(([franja, dias]) => {
+    const consecutivos = dias.length > 2 && dias.every((d, i) => i === 0 || d === dias[i - 1] + 1);
+    const nombres = consecutivos
+      ? `${DIAS_CORTOS[dias[0]]}–${DIAS_CORTOS[dias.at(-1)]}`
+      : dias.map((d) => DIAS_CORTOS[d]).join(dias.length === 2 ? ' y ' : ', ');
+    return `${nombres} ${franja}`;
+  }).join(' · ');
+}
+
+/** Portada del curso: su imagen o, si no tiene, un degradado con la sigla o las iniciales. */
+export function portada(curso) {
+  if (curso.imagen) return html`<img src="${rutaImagen(curso.imagen)}" alt="" loading="lazy">`;
+  const texto = curso.asignatura?.sigla ?? (curso.etapa ? curso.etapa.replace(/ de /, ' ') : iniciales(curso.nombre));
+  const paleta = [235, 160, 28, 330, 195, 275, 95, 5];
+  const tono = paleta[[...curso.id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 997, 7) % paleta.length];
+  return html`<span class="portada" style="--tono:${tono}"><span>${texto}</span></span>`;
+}
+
 export function iniciales(nombre) {
   return nombre.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0].toUpperCase()).join('');
 }

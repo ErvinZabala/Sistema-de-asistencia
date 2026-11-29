@@ -22,7 +22,7 @@ export class PaginaReporte {
   render() {
     const { curso, resumen: r, estudiantes, sesiones, umbralRiesgo: u } = this.reporte;
     document.title = `Reporte ${curso.nombre} · Gestor de Asistencias`;
-    const cronologicas = [...sesiones].reverse().slice(-12);
+    const cronologicas = sesiones.toReversed().slice(-12);
     const filas = this.soloRiesgo ? estudiantes.filter((e) => e.enRiesgo) : estudiantes;
 
     this.raiz.innerHTML = html`
@@ -34,7 +34,7 @@ export class PaginaReporte {
       <section class="encabezado-pagina encabezado-pagina--acciones">
         <div>
           <p class="sobretitulo">Reporte de asistencia</p>
-          <h1>${curso.nombre}</h1>
+          <h1>${curso.nombre}${curso.asignatura && curso.paralelo ? html` <span class="titulo-paralelo">${curso.etiquetaCurso} ${curso.paralelo}</span>` : ""}</h1>
           <p class="texto-tenue">${curso.docente} · ${r.sesionesRegistradas} clases registradas${r.ultimaSesion ? ` · última el ${formatearFecha(r.ultimaSesion, { day: 'numeric', month: 'long' })}` : ''}</p>
         </div>
         <div class="fila">

@@ -1,16 +1,21 @@
-import { cuentaComoAsistencia, cuentaParaPorcentaje } from '../valores/EstadoAsistencia.js';
+import { PoliticaAsistencia } from '../valores/PoliticaAsistencia.js';
 
-/** Regla de negocio: por debajo de este porcentaje el estudiante está "en riesgo". */
+/** Umbral por defecto (cada institución puede definir el suyo en su PoliticaAsistencia). */
 export const UMBRAL_RIESGO = 80;
 
-const redondear = (n) => Math.round(n * 10) / 10;
+const comoPolitica = (p) => {
+  if (p instanceof PoliticaAsistencia) return p;
+  if (typeof p === 'number') return new PoliticaAsistencia({ umbralRiesgo: p });
+  return new PoliticaAsistencia(p ?? {});
+};
 
 /**
  * Servicio de dominio (funciones puras, sin estado): calcula estadísticas
- * a partir de sesiones. Solo cuentan las sesiones guardadas (cerradas);
- * las abiertas son borradores.
+ * a partir de sesiones aplicando la política de la institución.
+ * Solo cuentan las sesiones guardadas (cerradas); las abiertas son borradores.
  */
-export function estadisticasDeEstudiante(estudianteId, sesiones, umbral = UMBRAL_RIESGO) {
+export function estadisticasDeEstudiante(estudianteId, sesiones, politica = PoliticaAsistencia.porDefecto()) {
+  const reglas = comoPolitica(politica);
   const conteo = { presente: 0, tardanza: 0, ausente: 0, licencia: 0 };
   let sesionesConRegistro = 0;
   sesiones
@@ -21,35 +26,30 @@ export function estadisticasDeEstudiante(estudianteId, sesiones, umbral = UMBRAL
       sesionesConRegistro += 1;
       conteo[r.estado] += 1;
     });
-  const computables = sesionesConRegistro - conteo.licencia;
-  const asistidas = conteo.presente + conteo.tardanza;
-  const porcentaje = computables === 0 ? null : redondear((asistidas / computables) * 100);
+  const { porcentaje } = reglas.calcular(conteo);
   return {
     estudianteId,
     sesiones: sesionesConRegistro,
     ...conteo,
     porcentaje,
-    enRiesgo: porcentaje !== null && porcentaje < umbral,
+    enRiesgo: reglas.estaEnRiesgo(porcentaje),
   };
 }
 
 /** Promedio ponderado del curso (asistencias / registros computables de estudiantes vigentes). */
-export function estadisticasDeCurso(curso, sesiones, umbral = UMBRAL_RIESGO) {
+export function estadisticasDeCurso(curso, sesiones, politica = PoliticaAsistencia.porDefecto()) {
+  const reglas = comoPolitica(politica);
   const cerradas = sesiones.filter((s) => s.cerrada && s.cursoId === curso.id);
-  const vigentes = new Set(curso.estudiantes.map((e) => e.id));
-  let computables = 0;
-  let asistidas = 0;
-  cerradas.forEach((s) => s.registros.forEach((r) => {
-    if (!vigentes.has(r.estudianteId)) return;
-    if (cuentaParaPorcentaje(r.estado)) computables += 1;
-    if (cuentaComoAsistencia(r.estado)) asistidas += 1;
-  }));
-  const porEstudiante = curso.estudiantes.map((e) => estadisticasDeEstudiante(e.id, cerradas, umbral));
+  const porEstudiante = curso.estudiantes.map((e) => estadisticasDeEstudiante(e.id, cerradas, reglas));
+  const totales = porEstudiante.reduce((acc, e) => {
+    const { asistidas, computables } = reglas.calcular(e);
+    return { asistidas: acc.asistidas + asistidas, computables: acc.computables + computables };
+  }, { asistidas: 0, computables: 0 });
   const fechas = cerradas.map((s) => s.fecha).sort();
   return {
     cursoId: curso.id,
     sesionesRegistradas: cerradas.length,
-    porcentajePromedio: computables === 0 ? null : redondear((asistidas / computables) * 100),
+    porcentajePromedio: totales.computables === 0 ? null : Math.round((totales.asistidas / totales.computables) * 1000) / 10,
     estudiantesEnRiesgo: porEstudiante.filter((e) => e.enRiesgo).length,
     ultimaSesion: fechas.at(-1) ?? null,
     porEstudiante,

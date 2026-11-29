@@ -24,3 +24,10 @@ export class ServicioDescarga {
   /** @returns {Promise<void>|void} */
   descargar(_nombreArchivo, _contenido, _tipoMime) { throw new Error('ServicioDescarga.descargar no implementado'); }
 }
+
+/** @interface Preferencias del usuario (p. ej. la institución activa). */
+export class Preferencias {
+  obtener(_clave, _porDefecto) { throw new Error('Preferencias.obtener no implementado'); }
+
+  guardar(_clave, _valor) { throw new Error('Preferencias.guardar no implementado'); }
+}

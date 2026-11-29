@@ -7,13 +7,15 @@ import { GenerarReporteCurso } from '../../src/application/casos-de-uso/GenerarR
 import { ExportarReporteCsv, aCsv } from '../../src/application/casos-de-uso/ExportarReporteCsv.js';
 import { Curso } from '../../src/domain/entidades/Curso.js';
 import { ErrorNoEncontrado, ErrorValidacion } from '../../src/domain/errores.js';
-import { crearEntorno, datosCurso, sesionCerrada } from '../dobles/index.js';
+import { Institucion } from '../../src/domain/entidades/Institucion.js';
+import { crearEntorno, crearEntornoUniversitario, datosCurso, datosUniversidad, sesionCerrada } from '../dobles/index.js';
 
 async function entornoConHistorial() {
   const entorno = crearEntorno({
+    instituciones: [new Institucion(datosUniversidad())],
     cursos: [
-      new Curso(datosCurso()),
-      new Curso({ id: 'bd', nombre: 'Base de Datos', docente: 'Lic. Carlos', estudiantes: [{ id: 'b1', nombre: 'Juan Roca', edad: 23 }] }),
+      new Curso({ ...datosCurso(), institucionId: 'uni' }),
+      new Curso({ id: 'bd', institucionId: 'uni', nombre: 'Base de Datos', docente: 'Lic. Carlos', estudiantes: [{ id: 'b1', nombre: 'Juan Roca', edad: 23 }] }),
     ],
   });
   const s = entorno.sesionRepositorio;
@@ -25,7 +27,7 @@ async function entornoConHistorial() {
 
 describe('Caso de uso: ListarCursosConResumen', () => {
   it('calcula KPIs globales y alertas ordenadas por criticidad', async () => {
-    const r = await new ListarCursosConResumen(await entornoConHistorial()).ejecutar();
+    const r = await new ListarCursosConResumen(await entornoConHistorial()).ejecutar({ institucionId: 'uni' });
     assert.equal(r.global.totalCursos, 2);
     assert.equal(r.global.totalEstudiantes, 4);
     assert.equal(r.global.sesionesRegistradas, 3);
@@ -39,7 +41,7 @@ describe('Caso de uso: ListarCursosConResumen', () => {
   });
 
   it('funciona sin cursos ni sesiones', async () => {
-    const r = await new ListarCursosConResumen(crearEntorno({ cursos: [] })).ejecutar();
+    const r = await new ListarCursosConResumen(crearEntorno({ cursos: [], instituciones: [new Institucion(datosUniversidad())] })).ejecutar({ institucionId: 'uni' });
     assert.equal(r.global.totalCursos, 0);
     assert.equal(r.global.porcentajePromedio, null);
     assert.deepEqual(r.alertas, []);
@@ -59,9 +61,25 @@ describe('Casos de uso: AgregarEstudiante / EliminarEstudiante', () => {
   it('propaga errores de validación sin persistir', async () => {
     const agregar = new AgregarEstudiante(entorno);
     await assert.rejects(agregar.ejecutar({ cursoId: 'poo', nombre: 'Ana Rivera', edad: 20 }), (e) => e.campo === 'nombre');
-    await assert.rejects(agregar.ejecutar({ cursoId: 'poo', nombre: 'Nombre Valido', edad: 7 }), (e) => e.campo === 'edad');
+    await assert.rejects(agregar.ejecutar({ cursoId: 'poo', nombre: 'Nombre Valido', edad: 2 }), (e) => e.campo === 'edad');
     await assert.rejects(agregar.ejecutar({ cursoId: 'x', nombre: 'Nombre Valido', edad: 20 }), ErrorNoEncontrado);
     assert.equal(entorno.cursoRepositorio.guardados, 0);
+  });
+
+  it('aplica el rango de edad según el tipo de institución', async () => {
+    const uni = crearEntornoUniversitario();
+    await new EliminarEstudiante(uni).ejecutar({ cursoId: 'poo', estudianteId: 'e3' });
+    await assert.rejects(
+      new AgregarEstudiante(uni).ejecutar({ cursoId: 'poo', nombre: 'Niño Pequeño', edad: 9 }),
+      (e) => e.campo === 'edad' && /universidad/.test(e.message),
+    );
+    const dto = await new AgregarEstudiante(uni).ejecutar({ cursoId: 'poo', nombre: 'Adulta Mayor', edad: 45 });
+    assert.equal(dto.edad, 45);
+  });
+
+  it('respeta el cupo del curso', async () => {
+    const uni = crearEntornoUniversitario(); // cupo 3, ya tiene 3
+    await assert.rejects(new AgregarEstudiante(uni).ejecutar({ cursoId: 'poo', nombre: 'Cuarto Alumno', edad: 20 }), /cupo máximo de 3/);
   });
 
   it('da de baja a un estudiante', async () => {

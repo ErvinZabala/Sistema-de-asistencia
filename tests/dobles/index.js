@@ -4,9 +4,19 @@
  */
 import { CursoRepositorio } from '../../src/domain/repositorios/CursoRepositorio.js';
 import { SesionRepositorio } from '../../src/domain/repositorios/SesionRepositorio.js';
+import { InstitucionRepositorio } from '../../src/domain/repositorios/InstitucionRepositorio.js';
 import { Curso } from '../../src/domain/entidades/Curso.js';
+import { Institucion } from '../../src/domain/entidades/Institucion.js';
 import { SesionAsistencia } from '../../src/domain/entidades/SesionAsistencia.js';
 import { Reloj, GeneradorId, ServicioDescarga } from '../../src/application/puertos/index.js';
+
+const cursoAPlano = (c) => ({
+  id: c.id, nombre: c.nombre, docente: c.docente, imagen: c.imagen, institucionId: c.institucionId,
+  programaId: c.programaId, etapa: c.etapa, asignaturaId: c.asignaturaId, periodoId: c.periodoId,
+  paralelo: c.paralelo, aulaId: c.aulaId, cupo: c.cupo,
+  horario: c.horario.map((b) => b.aPlano()),
+  estudiantes: c.estudiantes.map((e) => ({ ...e })),
+});
 
 /** Guarda copias planas para simular persistencia real (sin compartir referencias). */
 export class CursoRepositorioEnMemoria extends CursoRepositorio {
@@ -14,18 +24,39 @@ export class CursoRepositorioEnMemoria extends CursoRepositorio {
     super();
     this.datos = new Map();
     this.guardados = 0;
-    cursos.forEach((c) => this.datos.set(c.id, this.#aPlano(c)));
-  }
-
-  #aPlano(c) {
-    return { id: c.id, nombre: c.nombre, docente: c.docente, imagen: c.imagen, estudiantes: c.estudiantes.map((e) => ({ ...e })) };
+    cursos.forEach((c) => this.datos.set(c.id, cursoAPlano(c)));
   }
 
   async obtenerTodos() { return [...this.datos.values()].map((d) => new Curso(d)); }
 
+  async listarPorInstitucion(id) { return (await this.obtenerTodos()).filter((c) => c.institucionId === id); }
+
   async obtenerPorId(id) { return this.datos.has(id) ? new Curso(this.datos.get(id)) : null; }
 
-  async guardar(curso) { this.guardados += 1; this.datos.set(curso.id, this.#aPlano(curso)); }
+  async guardar(curso) { this.guardados += 1; this.datos.set(curso.id, cursoAPlano(curso)); }
+
+  async eliminar(id) { this.datos.delete(id); }
+}
+
+export class InstitucionRepositorioEnMemoria extends InstitucionRepositorio {
+  constructor(instituciones = []) {
+    super();
+    this.datos = new Map();
+    instituciones.forEach((i) => this.#poner(i));
+  }
+
+  #poner(i) {
+    this.datos.set(i.id, {
+      id: i.id, nombre: i.nombre, tipo: i.tipo, politica: i.politica.aPlano(),
+      programas: i.programas, asignaturas: i.asignaturas, periodos: i.periodos, aulas: i.aulas,
+    });
+  }
+
+  async obtenerTodas() { return [...this.datos.values()].map((d) => new Institucion(d)); }
+
+  async obtenerPorId(id) { return this.datos.has(id) ? new Institucion(this.datos.get(id)) : null; }
+
+  async guardar(i) { this.#poner(i); }
 }
 
 export class SesionRepositorioEnMemoria extends SesionRepositorio {
@@ -93,6 +124,35 @@ export const datosCurso = () => ({
   ],
 });
 
+/** Universidad mínima: 1 carrera, 2 materias, 1 periodo (agosto–diciembre 2026), 2 aulas. */
+export const datosUniversidad = (cambios = {}) => ({
+  id: 'uni',
+  nombre: 'Universidad de Prueba',
+  tipo: 'universidad',
+  politica: { umbralRiesgo: 80 },
+  programas: [{ id: 'sis', nombre: 'Ingeniería de Sistemas', unidadAcademica: 'Facultad de Tecnología', etapas: 10 }],
+  asignaturas: [
+    { id: 'inf-210', programaId: 'sis', etapa: 3, nombre: 'Programación Orientada a Objetos', sigla: 'INF-210' },
+    { id: 'inf-310', programaId: 'sis', etapa: 5, nombre: 'Base de Datos', sigla: 'INF-310' },
+  ],
+  periodos: [{ id: 'sem2', nombre: 'Semestre 2-2026', inicio: '2026-08-03', fin: '2026-12-12' }],
+  aulas: [
+    { id: 'lab', nombre: 'Laboratorio 1', capacidad: 3 },
+    { id: 'a200', nombre: 'Aula 200', capacidad: 40 },
+  ],
+  ...cambios,
+});
+
+/** Curso 'poo' dentro de la universidad de prueba (lunes y miércoles 08:00–09:30). */
+export const datosCursoUniversitario = (cambios = {}) => ({
+  ...datosCurso(),
+  nombre: 'Programación Orientada a Objetos',
+  institucionId: 'uni', programaId: 'sis', etapa: 3, asignaturaId: 'inf-210', periodoId: 'sem2', paralelo: 'SA',
+  aulaId: 'lab', cupo: 3,
+  horario: [{ dia: 1, inicio: '08:00', fin: '09:30', aulaId: 'lab' }, { dia: 3, inicio: '08:00', fin: '09:30', aulaId: 'lab' }],
+  ...cambios,
+});
+
 /** Crea una sesión cerrada con los estados dados (en orden e1, e2, e3). */
 export function sesionCerrada(fecha, estados, cursoId = 'poo') {
   const s = new SesionAsistencia({
@@ -108,8 +168,9 @@ export function sesionCerrada(fecha, estados, cursoId = 'poo') {
   return s;
 }
 
-export function crearEntorno({ hoy = '2026-11-20', cursos = [new Curso(datosCurso())] } = {}) {
+export function crearEntorno({ hoy = '2026-11-20', cursos = [new Curso(datosCurso())], instituciones = [] } = {}) {
   return {
+    institucionRepositorio: new InstitucionRepositorioEnMemoria(instituciones),
     cursoRepositorio: new CursoRepositorioEnMemoria(cursos),
     sesionRepositorio: new SesionRepositorioEnMemoria(),
     reloj: new RelojFijo(hoy),
@@ -117,3 +178,10 @@ export function crearEntorno({ hoy = '2026-11-20', cursos = [new Curso(datosCurs
     servicioDescarga: new DescargaEspia(),
   };
 }
+
+/** Entorno con la universidad de prueba y su curso 'poo'. Hoy: viernes 20/11/2026. */
+export const crearEntornoUniversitario = (opciones = {}) => crearEntorno({
+  instituciones: [new Institucion(datosUniversidad())],
+  cursos: [new Curso(datosCursoUniversitario())],
+  ...opciones,
+});

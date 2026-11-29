@@ -1,6 +1,6 @@
 import { ErrorValidacion } from '../errores.js';
 
-export const EDAD_MINIMA = 15;
+export const EDAD_MINIMA = 3; // el rango fino depende del tipo de institución (PlantillaInstitucion)
 export const EDAD_MAXIMA = 99;
 const PATRON_NOMBRE = /^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ' .-]+$/;
 

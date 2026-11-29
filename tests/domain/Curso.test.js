@@ -51,7 +51,7 @@ describe('Aggregate Curso', () => {
     const curso = new Curso({ ...datosCurso(), estudiantes });
     assert.throws(
       () => curso.agregarEstudiante(new Estudiante({ id: 'extra', nombre: 'Uno Mas', edad: 20 })),
-      /capacidad máxima/,
+      /cupo máximo de 40/,
     );
   });
 

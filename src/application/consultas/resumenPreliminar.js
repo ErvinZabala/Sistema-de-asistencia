@@ -1,19 +1,14 @@
-import { cuentaComoAsistencia, cuentaParaPorcentaje } from '../../domain/valores/EstadoAsistencia.js';
+import { PoliticaAsistencia } from '../../domain/valores/PoliticaAsistencia.js';
 
 /**
  * Consulta de solo lectura: resume registros que aún no se guardaron
- * (contadores en vivo mientras el docente marca). Reutiliza las mismas
- * reglas del dominio para que la UI y el servidor nunca discrepen.
+ * (contadores en vivo mientras el docente marca). Reutiliza la misma
+ * política del dominio para que la UI y el guardado nunca discrepen.
  */
-export function resumirRegistros(registros) {
+export function resumirRegistros(registros, politica = {}) {
   const marcados = registros.filter((r) => r.estado);
   const conteo = { presente: 0, tardanza: 0, ausente: 0, licencia: 0 };
   marcados.forEach((r) => { conteo[r.estado] += 1; });
-  const computables = marcados.filter((r) => cuentaParaPorcentaje(r.estado)).length;
-  const asistieron = marcados.filter((r) => cuentaComoAsistencia(r.estado)).length;
-  return {
-    total: marcados.length,
-    ...conteo,
-    porcentaje: computables === 0 ? null : Math.round((asistieron / computables) * 1000) / 10,
-  };
+  const delDia = new PoliticaAsistencia({ ...politica, tardanzasPorFalta: 0 });
+  return { total: marcados.length, ...conteo, porcentaje: delDia.calcular(conteo).porcentaje };
 }

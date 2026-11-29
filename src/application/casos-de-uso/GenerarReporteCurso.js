@@ -1,17 +1,20 @@
-import { estadisticasDeCurso, UMBRAL_RIESGO } from '../../domain/servicios/EstadisticasAsistencia.js';
-import { aDtoCurso, aDtoEstudiante, obtenerCursoOFallar, porPorcentajeAscendente } from '../comun.js';
+import { estadisticasDeCurso } from '../../domain/servicios/EstadisticasAsistencia.js';
+import { aDtoCurso, aDtoEstudiante, institucionDeCurso, obtenerCursoOFallar, politicaDe, porPorcentajeAscendente } from '../comun.js';
 
-/** Caso de uso: reporte de asistencia acumulada de un curso. */
+/** Caso de uso: reporte de asistencia acumulada de un curso (según la política de su institución). */
 export class GenerarReporteCurso {
-  constructor({ cursoRepositorio, sesionRepositorio }) {
+  constructor({ cursoRepositorio, sesionRepositorio, institucionRepositorio = null }) {
     this.cursos = cursoRepositorio;
     this.sesiones = sesionRepositorio;
+    this.instituciones = institucionRepositorio;
   }
 
   async ejecutar({ cursoId }) {
     const curso = await obtenerCursoOFallar(this.cursos, cursoId);
+    const institucion = await institucionDeCurso(this.instituciones, curso);
+    const politica = politicaDe(institucion);
     const sesiones = await this.sesiones.listarPorCurso(cursoId);
-    const stats = estadisticasDeCurso(curso, sesiones);
+    const stats = estadisticasDeCurso(curso, sesiones, politica);
     const vigentes = new Set(curso.estudiantes.map((e) => e.id));
 
     const estudiantes = curso.estudiantes
@@ -24,8 +27,9 @@ export class GenerarReporteCurso {
     const conDatos = estudiantes.filter((e) => e.porcentaje !== null);
 
     return {
-      curso: aDtoCurso(curso),
-      umbralRiesgo: UMBRAL_RIESGO,
+      curso: aDtoCurso(curso, institucion),
+      umbralRiesgo: politica.umbralRiesgo,
+      politica: politica.aPlano(),
       resumen: {
         totalEstudiantes: curso.totalEstudiantes,
         sesionesRegistradas: stats.sesionesRegistradas,
@@ -37,7 +41,7 @@ export class GenerarReporteCurso {
       estudiantes,
       sesiones: sesiones
         .filter((s) => s.cerrada)
-        .map((s) => ({ fecha: s.fecha, ...s.resumen(vigentes) }))
+        .map((s) => ({ fecha: s.fecha, ...s.resumen(vigentes, politica) }))
         .sort((a, b) => b.fecha.localeCompare(a.fecha)),
     };
   }

@@ -1,5 +1,6 @@
 import { html, rutaImagen } from '../util/html.js';
-import { anillo, ETIQUETAS_ESTADO, formatearFecha, formatearHora, formatearPorcentaje } from '../util/formato.js';
+import { anillo, ETIQUETAS_ESTADO, formatearFecha, formatearHora, formatearPorcentaje, portada, resumenHorario } from '../util/formato.js';
+import { abrirGestorHorario } from '../componentes/gestorHorario.js';
 import { iconos } from '../util/iconos.js';
 import { mensajeDeError } from '../util/errores.js';
 import { abrirDialogo, confirmar } from '../componentes/dialogo.js';
@@ -14,8 +15,14 @@ const ESTADO_SESION = {
 
 /** Controlador de la vista "Tomar asistencia" de un curso. */
 export class PaginaCurso {
-  constructor({ obtenerSesionAsistencia, guardarAsistencia, reabrirSesion, agregarEstudiante, eliminarEstudiante, avatares, navegar }) {
-    this.casos = { obtenerSesionAsistencia, guardarAsistencia, reabrirSesion, agregarEstudiante, eliminarEstudiante };
+  constructor({
+    obtenerSesionAsistencia, guardarAsistencia, reabrirSesion, agregarEstudiante, eliminarEstudiante,
+    obtenerEstructura, agregarBloqueHorario, quitarBloqueHorario, avatares, navegar,
+  }) {
+    this.casos = {
+      obtenerSesionAsistencia, guardarAsistencia, reabrirSesion, agregarEstudiante, eliminarEstudiante,
+      obtenerEstructura, agregarBloqueHorario, quitarBloqueHorario,
+    };
     this.avatares = avatares;
     this.navegar = navegar;
     this.filtro = { texto: '', estado: 'todos' };
@@ -62,20 +69,24 @@ export class PaginaCurso {
   render() {
     const v = this.vista;
     const estadoSesion = ESTADO_SESION[v.estado];
+    const contexto = [v.curso.asignatura?.sigla, v.curso.programa, v.curso.asignatura ? v.curso.etapa : null].filter(Boolean).join(' · ');
     document.title = `${v.curso.nombre} · Gestor de Asistencias`;
 
     this.raiz.innerHTML = html`
       <nav class="migas" aria-label="Ruta"><a href="#/">Panel</a><span aria-hidden="true">/</span><span>${v.curso.nombre}</span></nav>
 
       <section class="cabecera-curso">
-        <img class="cabecera-curso__imagen" src="${rutaImagen(v.curso.imagen)}" alt="">
+        <span class="cabecera-curso__imagen">${portada(v.curso)}</span>
         <div class="cabecera-curso__texto">
-          <h1>${v.curso.nombre}</h1>
-          <p class="texto-tenue">${v.curso.docente} · ${v.curso.totalEstudiantes} estudiantes</p>
+          ${contexto ? html`<p class="sobretitulo sobretitulo--chico">${contexto}</p>` : ''}
+          <h1>${v.curso.nombre}${v.curso.asignatura && v.curso.paralelo ? html` <span class="titulo-paralelo">${v.curso.etiquetaCurso} ${v.curso.paralelo}</span>` : ''}</h1>
+          <p class="texto-tenue">${v.curso.docente} · ${v.curso.totalEstudiantes}/${v.curso.cupo} estudiantes${v.curso.aula ? ` · ${v.curso.aula.nombre}` : ''}</p>
+          <p class="texto-mini texto-tenue cabecera-curso__horario">${iconos.reloj} ${resumenHorario(v.curso.horario)}</p>
         </div>
         <div class="cabecera-curso__acciones">
-          <a class="boton boton--secundario" href="#/curso/${v.curso.id}/reporte">${iconos.grafico} Ver reporte</a>
-          <button type="button" class="boton boton--secundario" data-accion="agregar">${iconos.mas} Agregar estudiante</button>
+          <a class="boton boton--secundario" href="#/curso/${v.curso.id}/reporte">${iconos.grafico} Reporte</a>
+          ${v.curso.institucionId ? html`<button type="button" class="boton boton--secundario" data-accion="horario">${iconos.calendario} Horario</button>` : ''}
+          <button type="button" class="boton boton--secundario" data-accion="agregar">${iconos.mas} Estudiante</button>
         </div>
       </section>
 
@@ -83,10 +94,11 @@ export class PaginaCurso {
         <div class="campo-fecha">
           <label for="fecha-sesion">${iconos.calendario} Fecha de clase</label>
           <div class="fila">
-            <input type="date" id="fecha-sesion" value="${v.fecha}" max="${v.hoy}">
-            ${v.fecha !== v.hoy ? html`<button type="button" class="boton boton--fantasma" data-accion="hoy">Hoy</button>` : ''}
+            <input type="date" id="fecha-sesion" value="${v.fecha}" max="${v.fechaMaxima}" ${v.fechaMinima ? html`min="${v.fechaMinima}"` : ''}>
+            ${v.fecha !== v.hoy && v.hoy <= v.fechaMaxima ? html`<button type="button" class="boton boton--fantasma" data-accion="hoy">Hoy</button>` : ''}
           </div>
-          <p class="texto-mini texto-tenue">${formatearFecha(v.fecha)}</p>
+          <p class="texto-mini texto-tenue">${formatearFecha(v.fecha)}${v.curso.periodo ? ` · ${v.curso.periodo.nombre}` : ''}</p>
+          ${!v.hayClase ? html`<p class="texto-mini texto-alerta">${iconos.alerta} Según el horario no hay clase este día.</p>` : ''}
         </div>
         <div class="estado-sesion">
           <span class="insignia insignia--${estadoSesion.clase}">${v.estado === 'guardada' ? iconos.candado : ''} ${estadoSesion.texto}</span>
@@ -140,7 +152,8 @@ export class PaginaCurso {
     r.querySelector('#fecha-sesion').addEventListener('change', (e) => {
       if (e.target.value) this.navegar(`#/curso/${this.cursoId}?fecha=${e.target.value}`);
     });
-    r.querySelector('[data-accion="hoy"]')?.addEventListener('click', () => this.navegar(`#/curso/${this.cursoId}`));
+    r.querySelector('[data-accion="hoy"]')?.addEventListener('click', () => this.navegar(`#/curso/${this.cursoId}?fecha=${this.vista.hoy}`));
+    r.querySelector('[data-accion="horario"]')?.addEventListener('click', () => this.#gestionarHorario());
     r.querySelectorAll('[data-accion="agregar"]').forEach((b) => b.addEventListener('click', () => this.#dialogoAgregar()));
     r.querySelector('[data-accion="guardar"]')?.addEventListener('click', (e) => this.#guardar(e.currentTarget));
     r.querySelector('[data-accion="editar"]')?.addEventListener('click', () => this.#reabrir());
@@ -161,6 +174,19 @@ export class PaginaCurso {
     }));
   }
 
+  async #gestionarHorario() {
+    try {
+      const { aulas } = await this.casos.obtenerEstructura.ejecutar({ institucionId: this.vista.curso.institucionId });
+      const cambio = await abrirGestorHorario({ curso: this.vista.curso, aulas, ...this.casos });
+      if (cambio) {
+        await this.cargar(this.vista.fecha, { conservarCambios: true });
+        notificar('Horario actualizado.', 'exito');
+      }
+    } catch (error) {
+      notificar(mensajeDeError(error), 'error');
+    }
+  }
+
   /** Eventos delegados de las tarjetas: se registran una sola vez por montaje. */
   #escucharTarjetas() {
     this.raiz.addEventListener('cambio-asistencia', (e) => {
@@ -174,7 +200,7 @@ export class PaginaCurso {
   }
 
   #actualizarResumen() {
-    const res = resumirRegistros(this.vista.estudiantes);
+    const res = resumirRegistros(this.vista.estudiantes, this.vista.politica);
     const caja = this.raiz.querySelector('#resumen-vivo');
     caja.innerHTML = html`
       ${anillo(res.porcentaje, this.vista.umbralRiesgo, 52)}
@@ -298,7 +324,7 @@ export class PaginaCurso {
           </label>
           <label class="campo">
             <span>Edad</span>
-            <input name="edad" type="number" inputmode="numeric" min="15" max="99" placeholder="Ej.: 20" required>
+            <input name="edad" type="number" inputmode="numeric" min="3" max="99" placeholder="Ej.: 20" required>
             <small class="campo__error" data-error-de="edad"></small>
           </label>
           <fieldset class="campo">

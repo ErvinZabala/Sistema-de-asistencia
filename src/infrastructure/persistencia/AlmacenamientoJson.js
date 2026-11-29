@@ -13,7 +13,7 @@ export class ErrorPersistencia extends Error {
  * Serializa a JSON y aísla los errores técnicos.
  */
 export class AlmacenamientoJson {
-  constructor(storage, prefijo = 'gestor-asistencias:v2:') {
+  constructor(storage, prefijo = 'gestor-asistencias:v3:') {
     if (!storage) throw new ErrorPersistencia('No hay almacenamiento disponible en este navegador.');
     this.storage = storage;
     this.prefijo = prefijo;

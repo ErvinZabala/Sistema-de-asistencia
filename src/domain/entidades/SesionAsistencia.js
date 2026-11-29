@@ -1,5 +1,6 @@
 import { ErrorReglaNegocio, ErrorValidacion, ErrorNoEncontrado } from '../errores.js';
-import { EstadoAsistencia, ESTADOS, esEstadoValido, cuentaComoAsistencia, cuentaParaPorcentaje } from '../valores/EstadoAsistencia.js';
+import { EstadoAsistencia, ESTADOS, esEstadoValido } from '../valores/EstadoAsistencia.js';
+import { PoliticaAsistencia } from '../valores/PoliticaAsistencia.js';
 import { esFechaValida, validarFechaDeSesion } from '../valores/Fecha.js';
 
 export const LARGO_MINIMO_JUSTIFICACION = 5;
@@ -123,17 +124,16 @@ export class SesionAsistencia {
     this.cerradaEn = null;
   }
 
-  /** Conteos de la sesión y porcentaje de asistencia (las licencias no penalizan). */
-  resumen(idsVigentes = null) {
+  /**
+   * Conteos de la sesión y porcentaje de asistencia del día según la política
+   * (las licencias no penalizan; la tardanza cuenta o no según la institución).
+   */
+  resumen(idsVigentes = null, politica = PoliticaAsistencia.porDefecto()) {
     const registros = idsVigentes ? this.registros.filter((r) => idsVigentes.has(r.estudianteId)) : this.registros;
     const conteo = { presente: 0, tardanza: 0, ausente: 0, licencia: 0 };
     registros.forEach((r) => { conteo[r.estado] += 1; });
-    const computables = registros.filter((r) => cuentaParaPorcentaje(r.estado)).length;
-    const asistieron = registros.filter((r) => cuentaComoAsistencia(r.estado)).length;
-    return {
-      total: registros.length,
-      ...conteo,
-      porcentaje: computables === 0 ? null : Math.round((asistieron / computables) * 1000) / 10,
-    };
+    // La conversión "N tardanzas = 1 falta" es acumulativa por estudiante, no por día.
+    const politicaDelDia = new PoliticaAsistencia({ ...politica.aPlano(), tardanzasPorFalta: 0 });
+    return { total: registros.length, ...conteo, porcentaje: politicaDelDia.calcular(conteo).porcentaje };
   }
 }

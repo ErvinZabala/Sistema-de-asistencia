@@ -1,6 +1,6 @@
 # Propuesta: Gestor de Asistencias para colegios y universidades
 
-> Estado: **propuesta para decidir** (todavía no implementada).
+> Estado: **fases 1 y 2 implementadas** (estructura académica, aulas, horarios con choques y política configurable). Fases 3 y 4 pendientes (requieren backend).
 > Objetivo: que la misma aplicación sirva para una **unidad educativa** (inicial, primaria, secundaria) y para una **universidad** (facultades, carreras, materias), permitiendo crear su estructura académica, sus aulas y sus horarios, y tomar asistencia sobre esa estructura.
 
 ## 1. ¿Es posible? Sí, y la arquitectura actual ayuda

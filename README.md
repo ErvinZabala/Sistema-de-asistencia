@@ -1,47 +1,57 @@
 # Gestor de Asistencias Académicas
 
-> Aplicación web para que un docente **registre la asistencia de sus clases por fecha**, **detecte a tiempo a los estudiantes en riesgo** de reprobar por faltas y **exporte reportes** a Excel. Construida en JavaScript puro con **Arquitectura Cebolla (Onion Architecture)**, inyección de dependencias y **96 pruebas automatizadas**.
+> Plataforma web **multi-institución** para **colegios y universidades**: registra la estructura académica (niveles o carreras, materias, periodos, aulas y paralelos o grupos), arma **horarios sin choques** y toma la **asistencia por clase**. Además **detecta a tiempo a los estudiantes en riesgo** según la política de cada institución y **exporta reportes** a Excel.
+>
+> Está hecha en JavaScript puro con **Arquitectura Cebolla (Onion Architecture)** e inyección de dependencias, tiene **138 pruebas automatizadas** y sigue las buenas prácticas de [Modern Web Guidance](https://developer.chrome.com/docs/modern-web-guidance).
 
-![JavaScript](https://img.shields.io/badge/JavaScript-ES2022-f7df1e?logo=javascript&logoColor=black)
+![JavaScript](https://img.shields.io/badge/JavaScript-ES2023-f7df1e?logo=javascript&logoColor=black)
 ![Web Components](https://img.shields.io/badge/Web%20Components-nativos-29abe2)
 ![Arquitectura](https://img.shields.io/badge/arquitectura-cebolla-6366f1)
-![Pruebas](https://img.shields.io/badge/pruebas-96%20pasando-16a34a)
+![Pruebas](https://img.shields.io/badge/pruebas-138%20pasando-16a34a)
 ![Cobertura](https://img.shields.io/badge/cobertura%20dominio%2Faplicaci%C3%B3n-99%25-16a34a)
+![Modern Web Guidance](https://img.shields.io/badge/legacy--scan-0%20hallazgos-16a34a)
 ![Dependencias](https://img.shields.io/badge/dependencias-0-informational)
 
-![Panel principal](docs/capturas/inicio-laptop.webp)
+![Panel de la universidad](docs/capturas/inicio-laptop.webp)
 
 ---
 
 ## ¿Qué problema resuelve?
 
-En muchas materias universitarias el estudiante **pierde el derecho a examen si su asistencia baja del 80 %**. Llevar ese control en papel o en una planilla suelta hace que el docente se entere tarde. Esta aplicación:
+En Bolivia, la escuela (Ley 070: Inicial, Primaria de 1.º a 6.º y Secundaria de 1.º a 6.º) y la universidad (facultades, carreras, semestres y materias) se organizan de forma distinta. Las **reglas de asistencia también cambian**: cada universidad, e incluso cada facultad, fija su propio porcentaje mínimo, y el Ministerio actualiza cada gestión las normas escolares. Llevar ese control en papel o en planillas sueltas hace que el docente o el director se enteren tarde.
 
-- Permite pasar lista en segundos: todos inician como *Presente* y solo se marcan las excepciones.
-- Calcula la asistencia acumulada de cada estudiante y **lo marca "en riesgo"** apenas baja del umbral.
-- Muestra en un panel qué estudiantes necesitan atención, en todos los cursos a la vez.
-- Exporta el reporte del curso a **CSV listo para Excel** (con tildes y separador `;`).
+Esta aplicación:
+
+- Usa **un mismo núcleo para los dos mundos**, con plantillas que cambian el vocabulario y las reglas: *Nivel / Año de escolaridad / Paralelo / Gestión* en un colegio, y *Facultad / Carrera / Semestre / Materia / Grupo / Periodo académico* en una universidad.
+- Arma el **horario semanal** con aulas y **evita choques** de aula y de docente.
+- Permite pasar lista en segundos: todos inician como *Presente* y solo se marcan las excepciones. Además abre el último día que tuvo clase según el horario.
+- Calcula la asistencia acumulada con la **política de cada institución** (umbral de riesgo, si la tardanza cuenta como asistencia y cuántas tardanzas equivalen a una falta) y **marca a quienes están en riesgo**.
+- Exporta el reporte a **CSV listo para Excel**.
 
 ## Funcionalidades
 
 | Área | Detalle |
 |---|---|
-| **Panel** | KPIs globales (cursos, estudiantes, asistencia promedio, estudiantes en riesgo), tarjetas por curso y lista de alertas ordenada por criticidad. |
-| **Tomar asistencia** | Selector de fecha (hoy o días pasados), 4 estados: *Presente, Tardanza, Ausente, Licencia*; contadores en vivo; búsqueda y filtros por estado; botón "Todos presentes". |
-| **Licencias** | Requieren un motivo (mín. 5 caracteres). Si falta, se resalta la tarjeta y no se guarda nada. |
-| **Guardar / Editar** | Al guardar, la sesión queda bloqueada (solo lectura) y se muestra un resumen. Puede reabrirse para corregir. |
-| **Estudiantes** | Inscribir (con validación de nombre, edad y duplicados) y dar de baja (su historial se conserva). |
-| **Reporte** | Gráfico de asistencia por clase con línea de umbral, tabla por estudiante (P/T/A/L, %, situación), filtro "solo en riesgo", historial de clases y exportación CSV. |
-| **Calidad de UI** | Responsive (laptop y celular), modo oscuro automático, accesible (roles ARIA, foco visible, `aria-live`, diálogos nativos), aviso de *cambios sin guardar* y protección contra XSS. |
+| **Multi-institución** | Selector de institución activa, alta de colegios o universidades desde una plantilla y datos de cada una totalmente separados. |
+| **Estructura académica** | ABM de niveles o carreras (con facultad), áreas o materias (con sigla validada), periodos (gestión o semestre), aulas (capacidad y ubicación) y paralelos o grupos (docente, aula, cupo). No deja eliminar nada que esté en uso. |
+| **Horarios** | Grilla semanal por días y horas, con filtros por aula y por docente, vista de agenda en el celular y clases simultáneas lado a lado. Al agregar un bloque se validan **choques de aula y de docente** y la **capacidad del aula**. |
+| **Panel** | Indicadores de la institución, **clases de hoy** (pendientes o registradas), tarjetas por paralelo o grupo y alertas de riesgo ordenadas por criticidad. |
+| **Tomar asistencia** | Fecha limitada al periodo, aviso si ese día no hay clase según el horario, 4 estados (*Presente, Tardanza, Ausente, Licencia*), contadores en vivo, búsqueda, filtros y "Todos presentes". |
+| **Licencias** | Requieren un motivo (mínimo 5 caracteres). Si falta, se resalta la tarjeta y no se guarda nada. |
+| **Guardar / editar** | Al guardar, la sesión queda bloqueada y se muestra un resumen. Se puede reabrir para corregirla. |
+| **Estudiantes** | Inscripción con validación de nombre, duplicados, **cupo** y **edad según el tipo de institución** (3–20 en colegio, 15–99 en universidad). La baja conserva el historial. |
+| **Reporte** | Gráfico por clase con línea de umbral, tabla por estudiante (P/T/A/L, %, situación), filtro "solo en riesgo", historial y exportación a CSV. |
+| **Configuración** | Política de asistencia por institución, con recálculo inmediato de todas las estadísticas. |
+| **Calidad de UI** | Responsive, modo oscuro automático, accesible (ARIA, foco visible, `aria-live`, `<dialog>` nativo), aviso de cambios sin guardar y protección anti-XSS. |
 
 ### Reglas de negocio (viven en el dominio)
 
-- La **tardanza cuenta como asistencia**; la **licencia justificada no penaliza** (no entra en el cálculo).
-- Un estudiante está **en riesgo** si su asistencia acumulada es **menor al 80 %**.
-- No se registra asistencia de **fechas futuras** ni de fechas inexistentes (ej. 30 de febrero).
-- Una asistencia **guardada no se puede modificar** sin reabrirla explícitamente.
-- No puede haber dos estudiantes con el mismo nombre en un curso (sin importar tildes o mayúsculas); capacidad máxima de 40.
-- Solo cuentan las sesiones guardadas; los borradores no afectan las estadísticas.
+- **Política configurable**: el umbral de riesgo va de 50 a 100 %, la tardanza puede contar o no como asistencia y se puede definir que "N tardanzas = 1 falta". Las licencias justificadas **nunca** penalizan.
+- **Estructura coherente**: la materia pertenece a la carrera y al semestre del grupo. En una universidad cada grupo **requiere** una materia; en un colegio el paralelo registra la asistencia por jornada.
+- **Cupo y aulas**: el cupo no puede superar la capacidad del aula, los inscritos no pueden superar el cupo y no se asigna un aula más chica que el curso.
+- **Horarios**: un aula no tiene dos clases a la vez, un docente tampoco y los bloques de un mismo curso no se superponen. Las clases van de lunes a sábado entre 06:00 y 23:00 y duran al menos 15 minutos.
+- **Fechas**: no se registra asistencia de fechas futuras, inexistentes (ej. 30 de febrero) ni **fuera del periodo académico**.
+- Una asistencia **guardada no se modifica** sin reabrirla, y solo cuentan las sesiones guardadas.
 
 ---
 
@@ -58,171 +68,215 @@ flowchart TB
       subgraph A["⚙️ Aplicación — src/application"]
         direction TB
         subgraph D["💎 Dominio — src/domain"]
-          D1["Entidades: Curso · Estudiante · SesionAsistencia<br/>Value objects: EstadoAsistencia · Fecha<br/>Servicio: EstadisticasAsistencia<br/>Puertos: CursoRepositorio · SesionRepositorio"]
+          D1["Aggregates: Institucion · Curso · SesionAsistencia<br/>Value objects: PoliticaAsistencia · BloqueHorario · PlantillaInstitucion · EstadoAsistencia · Fecha<br/>Servicios: EstadisticasAsistencia · DetectorChoques<br/>Puertos: InstitucionRepositorio · CursoRepositorio · SesionRepositorio"]
         end
-        A1["Casos de uso: GuardarAsistencia · GenerarReporteCurso · ExportarReporteCsv · …<br/>Puertos: Reloj · GeneradorId · ServicioDescarga"]
+        A1["19 casos de uso: CrearCurso · AgregarBloqueHorario · GuardarAsistencia · ObtenerHorario · …<br/>Puertos: Reloj · GeneradorId · ServicioDescarga · Preferencias"]
       end
-      I1["LocalStorage*Repositorio · AlmacenamientoJson<br/>RelojSistema · DescargaNavegador · SembradorDemo"]
+      I1["LocalStorage*Repositorio · AlmacenamientoJson · PreferenciasLocales<br/>RelojSistema · DescargaNavegador · SembradorDemo"]
     end
-    P1["Web Components · Páginas · Enrutador"]
+    P1["Web Components · Páginas (Panel, Curso, Reporte, Horario, Estructura, Configuración) · Enrutador"]
   end
+```
+
+### Modelo del dominio
+
+```mermaid
+erDiagram
+  INSTITUCION ||--|| POLITICA_ASISTENCIA : define
+  INSTITUCION ||--o{ PROGRAMA : "niveles / carreras"
+  PROGRAMA ||--o{ ASIGNATURA : "áreas / materias por etapa"
+  INSTITUCION ||--o{ PERIODO : "gestión / semestre"
+  INSTITUCION ||--o{ AULA : tiene
+  INSTITUCION ||--o{ CURSO : "paralelos / grupos"
+  CURSO }o--|| PERIODO : "se dicta en"
+  CURSO }o--o| ASIGNATURA : "materia (universidad)"
+  CURSO ||--o{ BLOQUE_HORARIO : "horario semanal"
+  BLOQUE_HORARIO }o--o| AULA : usa
+  CURSO ||--o{ ESTUDIANTE : inscribe
+  CURSO ||--o{ SESION_ASISTENCIA : registra
+  SESION_ASISTENCIA ||--o{ REGISTRO : "estado por estudiante"
 ```
 
 | Capa | Responsabilidad | Puede depender de |
 |---|---|---|
-| **Dominio** | Entidades que se validan solas, reglas de negocio, value objects, servicio de estadísticas e **interfaces de repositorio**. No conoce el navegador. | — |
-| **Aplicación** | **Casos de uso** que orquestan el dominio y devuelven DTOs planos. Define puertos para reloj, ids y descargas. | Dominio |
-| **Infraestructura** | Implementa los puertos: persistencia en `localStorage` (con manejo de cuota llena y datos corruptos), reloj real, descarga de archivos, datos de demostración. | Aplicación, Dominio |
+| **Dominio** | Aggregates que se validan solos, value objects, reglas de negocio, servicios puros (estadísticas y choques) e **interfaces de repositorio**. No conoce el navegador. | — |
+| **Aplicación** | **Casos de uso** que orquestan el dominio y devuelven DTOs planos. Define puertos para reloj, ids, descargas y preferencias. | Dominio |
+| **Infraestructura** | Implementa los puertos: persistencia en `localStorage` (manejo de cuota llena y datos corruptos), reloj real, descargas y datos de demostración deterministas. | Aplicación, Dominio |
 | **Presentación** | Web Components nativos, páginas (controladores), enrutador por hash, diálogos y notificaciones. Solo recibe casos de uso ya construidos. | Aplicación, Dominio |
 
-**La regla de dependencias se verifica automáticamente** con una prueba de arquitectura ([`tests/arquitectura.test.js`](tests/arquitectura.test.js)): si el dominio importa algo de infraestructura, o si el dominio/aplicación usan `window`, `document` o `localStorage`, la prueba falla.
+**La regla de dependencias se verifica automáticamente** con una prueba de arquitectura ([`tests/arquitectura.test.js`](tests/arquitectura.test.js)): si el dominio importa algo de infraestructura, o si el dominio o la aplicación usan `window`, `document` o `localStorage`, la prueba falla.
 
 ### ¿Por qué importa?
 
-Cambiar `localStorage` por una **API REST con MongoDB** solo requiere escribir dos clases nuevas (`ApiCursoRepositorio`, `ApiSesionRepositorio`) que implementen los mismos puertos y cambiar 2 líneas en `contenedor.js`. **Ni el dominio, ni los casos de uso, ni la UI cambian** — y las pruebas siguen pasando.
+- **Colegio y universidad comparten el mismo código.** Lo que cambia (vocabulario, edades, si el grupo requiere materia) está encapsulado en `PlantillaInstitucion`, y lo que cada institución decide (umbral, tardanzas) en `PoliticaAsistencia`.
+- **Cambiar `localStorage` por una API REST** (por ejemplo Express + PostgreSQL) solo requiere escribir repositorios nuevos que implementen los mismos puertos y tocar `contenedor.js`. Ni el dominio, ni los casos de uso, ni la UI cambian, y las pruebas siguen pasando.
 
-### Flujo de "Guardar asistencia"
+### Flujo de "Agregar un bloque al horario"
 
 ```mermaid
 sequenceDiagram
-  actor Docente
-  participant UI as PaginaCurso (Presentación)
-  participant CU as GuardarAsistencia (Aplicación)
-  participant S as SesionAsistencia (Dominio)
-  participant R as SesionRepositorio (puerto)
-  participant LS as LocalStorageSesionRepositorio (Infra)
-  Docente->>UI: Clic en "Guardar asistencia"
-  UI->>CU: ejecutar({ cursoId, fecha, registros })
-  CU->>S: marcar(...) por cada estudiante
-  CU->>S: cerrar(ahora)
-  S-->>CU: ErrorValidacion si hay licencias sin motivo
-  CU->>R: guardar(sesion)
-  R->>LS: (implementación inyectada)
-  CU-->>UI: resumen (DTO)
-  UI-->>Docente: Modal de resumen + notificación
+  actor Coordinador
+  participant UI as Gestor de horario (Presentación)
+  participant CU as AgregarBloqueHorario (Aplicación)
+  participant B as BloqueHorario (Dominio)
+  participant DC as DetectorChoques (Dominio)
+  participant R as CursoRepositorio (puerto)
+  Coordinador->>UI: Martes 08:30–10:00, Laboratorio 3
+  UI->>CU: ejecutar({ cursoId, dia, inicio, fin, aulaId })
+  CU->>B: new BloqueHorario(...) valida formato y duración
+  CU->>R: cursos del mismo periodo
+  CU->>DC: detectarChoques(bloque, docente, cursos)
+  DC-->>CU: [ { tipo: "aula", curso: "POO" } ]
+  CU-->>UI: ErrorReglaNegocio "Laboratorio 3 ya está ocupada…"
+  UI-->>Coordinador: muestra el choque sin cerrar el diálogo
 ```
 
 ### Estructura de carpetas
 
 ```
 proyecto-02/
-├── index.html                  # Punto de entrada (un solo HTML, SPA)
+├── index.html                  # Punto de entrada (SPA)
 ├── styles/app.css              # Sistema de diseño (tokens, responsive, modo oscuro)
 ├── src/
-│   ├── main.js                 # Arranque
-│   ├── contenedor.js           # Raíz de composición (inyección de dependencias)
+│   ├── main.js · contenedor.js # Arranque y raíz de composición (DI)
 │   ├── domain/
-│   │   ├── entidades/          # Curso, Estudiante, SesionAsistencia
-│   │   ├── valores/            # EstadoAsistencia, Fecha
-│   │   ├── servicios/          # EstadisticasAsistencia (funciones puras)
+│   │   ├── entidades/          # Institucion, Curso, Estudiante, SesionAsistencia
+│   │   ├── valores/            # PoliticaAsistencia, PlantillaInstitucion, BloqueHorario, EstadoAsistencia, Fecha
+│   │   ├── servicios/          # EstadisticasAsistencia, DetectorChoques (funciones puras)
 │   │   ├── repositorios/       # Puertos (interfaces)
-│   │   └── errores.js          # ErrorValidacion, ErrorReglaNegocio, ErrorNoEncontrado
+│   │   └── errores.js
 │   ├── application/
-│   │   ├── casos-de-uso/       # 8 casos de uso
-│   │   ├── consultas/          # Resumen en vivo (reutiliza reglas del dominio)
-│   │   └── puertos/            # Reloj, GeneradorId, ServicioDescarga
+│   │   ├── casos-de-uso/       # Asistencia, reportes, instituciones, estructura, cursos y horarios
+│   │   ├── consultas/          # Resumen en vivo (reutiliza la política del dominio)
+│   │   └── puertos/            # Reloj, GeneradorId, ServicioDescarga, Preferencias
 │   ├── infrastructure/
 │   │   ├── persistencia/       # Repositorios sobre Web Storage
-│   │   ├── servicios/          # Reloj real, ids, descarga en navegador
-│   │   └── semilla/            # Datos de demostración deterministas
+│   │   ├── servicios/          # Reloj real, ids, descarga, preferencias
+│   │   └── semilla/            # Universidad y colegio de demostración (ficticios)
 │   └── presentation/
-│       ├── componentes/        # <curso-card>, <estudiante-asistencia>, <app-toast>, diálogos
-│       ├── paginas/            # Panel, Curso, Reporte
+│       ├── componentes/        # <curso-card>, <estudiante-asistencia>, <app-toast>, diálogos, gestor de horario
+│       ├── paginas/            # Panel, Curso, Reporte, Horario, Estructura, Configuración
 │       ├── util/               # Plantillas seguras (anti-XSS), formato, iconos
 │       └── enrutador.js
 ├── tests/                      # node:test — dominio, aplicación, infraestructura, arquitectura
 ├── scripts/                    # Servidor local y generador de capturas (sin dependencias)
-└── docs/capturas/
+└── docs/                       # Capturas y propuesta multi-institución
 ```
 
 ---
 
 ## Cómo levantarlo
 
-Requisitos: **Node.js 20 o superior** (solo para el servidor local y las pruebas; la app no tiene dependencias ni paso de compilación).
+Requisitos: **Node.js 20 o superior** (22+ para usar Modern Web Guidance), solo para el servidor local y las pruebas. La app no tiene dependencias ni paso de compilación.
 
 ```bash
-npm start          # http://localhost:5173
-npm test           # 96 pruebas
+npm start              # http://localhost:5173 (si está ocupado, usa el siguiente puerto libre)
+npm test               # 138 pruebas
 npm run test:cobertura
 ```
 
-> Se necesita un servidor porque la app usa **módulos ES** (`import`/`export`), que los navegadores no cargan desde `file://`. También sirve cualquier servidor estático (por ejemplo, la extensión *Live Server* de VS Code o `npx serve`).
+> Se necesita un servidor porque la app usa **módulos ES**, que los navegadores no cargan desde `file://`.
 
-La primera vez se cargan **datos de demostración**: los 3 cursos y 30 estudiantes originales con 12 clases de historial generadas de forma determinista. Se pueden restablecer desde el pie de página.
+La primera vez se cargan **dos instituciones ficticias de demostración**, que se pueden cambiar desde el selector de la barra superior:
+
+| | Universidad Horizonte (demo) | Unidad Educativa Arcoíris (demo) |
+|---|---|---|
+| Estructura | 2 carreras, 5 materias con sigla, 2 semestres, 3 aulas | Inicial, Primaria y Secundaria, 6 áreas, gestión anual, 4 aulas |
+| Cursos | 3 grupos (POO, Taller Web, Base de Datos I) con horario de 2 días por semana | 3 paralelos (5.º Primaria "A", 3.º y 6.º Secundaria) por jornada |
+| Política | Riesgo bajo 80 %, 3 tardanzas = 1 falta | Riesgo bajo 85 %, 3 tardanzas = 1 falta |
+
+El historial de asistencia (6 semanas) se genera de forma determinista **solo en los días que marca el horario** de cada curso. Se puede restablecer desde el pie de página.
 
 ### Pruebas
 
-Se usa el *test runner* nativo de Node (`node:test`), sin librerías externas. Los casos de uso se prueban con **dobles de prueba** (repositorios en memoria, reloj fijo, descarga espía), sin navegador.
+Se usa el *test runner* nativo de Node (`node:test`), sin librerías. Los casos de uso se prueban con **dobles de prueba** (repositorios en memoria, reloj fijo, descarga espía), sin navegador.
 
 | Suite | Qué cubre |
 |---|---|
-| `tests/domain` | Validaciones de entidades, reglas de la sesión (cerrar, reabrir, licencias), cálculo de porcentajes y riesgo, fechas y bisiestos. |
-| `tests/application` | Los 8 casos de uso: caminos felices, errores, que no se persista nada ante un error, orden de reportes y formato CSV. |
-| `tests/infrastructure` | Persistencia ida y vuelta, datos corruptos, cuota llena, determinismo de la semilla y la app de punta a punta sin navegador. |
+| `tests/domain` | Entidades, política de asistencia (tardanzas y licencias), plantillas, bloques y choques de horario, institución (estructura, periodos, aulas), sesiones y estadísticas. |
+| `tests/application` | Los 19 casos de uso: caminos felices, errores y que no se persista nada ante un error, incluidos duplicados, cupos, choques y fechas fuera del periodo. |
+| `tests/infrastructure` | Persistencia de ida y vuelta, datos corruptos, cuota llena, semilla determinista y la app de punta a punta sin navegador. |
 | `tests/arquitectura.test.js` | La regla de dependencias de la arquitectura cebolla. |
 
 ```
-ℹ tests 96 · pass 96 · fail 0
-all files | line 99.6 % | branch 96.4 %   (dominio, aplicación y persistencia)
+ℹ tests 138 · pass 138 · fail 0
+all files | line 99.4 % | funcs 98.7 %   (dominio, aplicación y persistencia)
+```
+
+### Buenas prácticas web (Modern Web Guidance)
+
+Este proyecto tiene instalada la skill [Modern Web Guidance](https://developer.chrome.com/docs/modern-web-guidance) (Chrome, Edge, Firefox y MDN), que guía el uso de APIs modernas de la plataforma web. Ejemplos de lo que se aplicó:
+
+- `<dialog closedby="any">` para cerrar los modales al tocar fuera (con respaldo para Safari) y `overscroll-behavior` para que la página no se desplace detrás del modal.
+- Validación nativa de formularios con `:user-invalid`, `aria-invalid` y `aria-describedby`, de modo que los errores se anuncian solo después de la interacción.
+- `toSorted()`, `toReversed()` y `Map.groupBy()` en lugar de copias manuales de arrays.
+
+```bash
+npx modern-web-guidance@latest legacy-scan .   # → 0 findings
 ```
 
 ### Capturas para el portafolio
 
 ```bash
 npm start                # en una terminal
-npm run capturas         # en otra: genera WebP 1440×900 (laptop) y 390×844 (celular)
+npm run capturas         # en otra: WebP 1440×900 (laptop) y 390×844 (celular) de ambas instituciones
 ```
 
 ---
 
-## Antes y después
+## Capturas
 
-Este proyecto empezó como una práctica de Taller Web (3 páginas HTML casi idénticas con Web Components y `localStorage`). Se reestructuró por completo manteniendo su espíritu (JavaScript puro + Web Components):
+### Universidad
 
-| Antes | Después |
+| Horario semanal (sin choques) | Tomar asistencia |
 |---|---|
-| ![Antes: inicio](docs/capturas/antes/antes-inicio-laptop.webp) | ![Después: panel](docs/capturas/inicio-laptop.webp) |
-| ![Antes: lista](docs/capturas/antes/antes-curso-laptop.webp) | ![Después: tomar asistencia](docs/capturas/curso-laptop.webp) |
+| ![Horario](docs/capturas/horario-laptop.webp) | ![Curso](docs/capturas/curso-laptop.webp) |
 
-| Aspecto | Antes | Después |
+| Estructura académica | Reporte del curso |
+|---|---|
+| ![Estructura](docs/capturas/estructura-laptop.webp) | ![Reporte](docs/capturas/reporte-laptop.webp) |
+
+### Colegio
+
+| Panel del colegio | Horario con paralelos simultáneos | Política de asistencia |
 |---|---|---|
-| Estructura | 3 HTML duplicados, lógica mezclada con el DOM | SPA con 4 capas y raíz de composición |
-| Datos | Asistencia sin fecha (se sobrescribía cada día); claves por nombre compartidas entre cursos | Sesiones por curso y fecha con historial |
-| Estados | Presente / Ausente / Licencia | + Tardanza, con reglas de conteo |
-| Validaciones | Ninguna (la licencia solo se guardaba al presionar Enter) | Entidades auto-validadas, mensajes por campo, licencias obligatorias |
-| Análisis | Conteo del día en un modal | Porcentajes acumulados, alertas de riesgo, gráfico, reporte y CSV |
-| Seguridad | Interpolación directa en `innerHTML` | Plantillas con escape automático (anti-XSS) |
-| Pruebas | — | 96 pruebas + verificación de arquitectura |
+| ![Colegio](docs/capturas/colegio-inicio-laptop.webp) | ![Horario colegio](docs/capturas/colegio-horario-laptop.webp) | ![Configuración](docs/capturas/configuracion-laptop.webp) |
 
 ### Celular
 
-| Panel | Tomar asistencia | Reporte |
-|---|---|---|
-| ![Panel celular](docs/capturas/inicio-celular.webp) | ![Curso celular](docs/capturas/curso-celular.webp) | ![Reporte celular](docs/capturas/reporte-celular.webp) |
-
-### Reporte del curso
-
-![Reporte](docs/capturas/reporte-laptop.webp)
+| Panel | Asistencia | Horario (agenda) | Estructura |
+|---|---|---|---|
+| ![](docs/capturas/inicio-celular.webp) | ![](docs/capturas/curso-celular.webp) | ![](docs/capturas/horario-celular.webp) | ![](docs/capturas/estructura-celular.webp) |
 
 ---
 
+## Evolución del proyecto
+
+| Versión | Qué tenía |
+|---|---|
+| **v1 (práctica de Taller Web)** | 3 páginas HTML casi idénticas, Web Components, `localStorage` y una asistencia sin fecha que se sobrescribía cada día. |
+| **v2** | Arquitectura cebolla, sesiones por fecha, tardanza, licencias obligatorias, reportes y CSV, 96 pruebas. |
+| **v3 (actual)** | Multi-institución (colegio y universidad), estructura académica, aulas, horarios con detección de choques, política configurable, Modern Web Guidance y 138 pruebas. |
+
+| Antes (v1) | Ahora |
+|---|---|
+| ![Antes](docs/capturas/antes/antes-curso-laptop.webp) | ![Ahora](docs/capturas/curso-laptop.webp) |
+
 ## Tecnologías y decisiones
 
-- **JavaScript (ES2022) sin frameworks ni dependencias**: módulos ES, campos privados (`#`), `async/await`.
-- **Web Components** nativos (`customElements`) para las tarjetas y notificaciones; se comunican con eventos (`CustomEvent`), no conocen los casos de uso.
-- **`<dialog>` nativo** para modales (foco atrapado y `Esc` sin código extra).
-- **CSS moderno**: variables (tokens de diseño), `grid`, `color-mix()`, `prefers-color-scheme`, `prefers-reduced-motion`.
-- **Repositorios asíncronos** aunque `localStorage` sea síncrono: así la migración a una API no cambia ninguna firma.
-- **Errores tipados** (`ErrorValidacion` con `campo`, `ErrorReglaNegocio`, `ErrorNoEncontrado`, `ErrorPersistencia`) que la UI traduce a mensajes junto al campo o como notificación.
+- **JavaScript (ES2023) sin frameworks ni dependencias**: módulos ES, campos privados (`#`), `async/await` y métodos de array inmutables.
+- **Web Components** nativos para las tarjetas y notificaciones; se comunican por `CustomEvent`.
+- **`<dialog>` nativo** con `closedby` para los modales, **CSS Grid** para la grilla de horario y `:has()`, `color-mix()` y `prefers-color-scheme` en el sistema de diseño.
+- **Repositorios asíncronos** aunque `localStorage` sea síncrono, para que la migración a una API no cambie ninguna firma.
+- **Errores tipados** (`ErrorValidacion` con `campo`, `ErrorReglaNegocio`, `ErrorNoEncontrado`, `ErrorPersistencia`) que la UI muestra junto al campo o como notificación.
 - **`node:test`** para pruebas y cobertura, y un script propio con Chrome DevTools Protocol para generar las capturas.
 
 ## Próximos pasos
 
-- Backend con **Express + MongoDB** implementando los mismos puertos de repositorio.
-- Autenticación de docentes y cursos por usuario.
-- Umbral de riesgo configurable por curso y notificaciones a estudiantes.
-- Pruebas end-to-end con Playwright.
+La propuesta completa está en [`docs/propuesta-multi-institucion.md`](docs/propuesta-multi-institucion.md).
+
+- **Fase 3:** backend con Express y PostgreSQL implementando los mismos puertos, autenticación y roles (administrador, coordinador, docente, estudiante, tutor).
+- **Fase 4:** portal de estudiantes y tutores, avisos por correo al entrar en riesgo, asistencia con código QR, importación desde Excel y calendario de feriados.
 
 ## Autor
 
