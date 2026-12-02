@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Maqueta v4 · Planilla de asistencia</title>
+<style>
+  :root {
+    --fondo: #f6f6f4; --superficie: #ffffff; --superficie-2: #fafaf8;
+    --texto: #1b1f23; --tenue: #5c6166; --borde: #e3e3de; --borde-fuerte: #cfcfc8;
+    --acento: #0f5e66; --acento-hover: #0b4a51; --acento-suave: #e7f0f0;
+    --p: #3d4548; --t: #8a5a00; --t-bg: #fbf1dc; --a: #a8241c; --a-bg: #fae8e6; --l: #1c5a9c; --l-bg: #e7eff9;
+    --ok: #1f6f43; --ok-bg: #e5f2ea; --mal: #a8241c; --mal-bg: #fae8e6;
+    --radio: 8px; --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    color: var(--texto); background: var(--fondo); font-size: 14px; line-height: 1.45;
+    accent-color: var(--acento); caret-color: var(--acento);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  ::selection { background: color-mix(in srgb, var(--acento) 20%, transparent); }
+  h1, h2, p { margin: 0; }
+  .icono { width: 16px; height: 16px; flex-shrink: 0; }
+
+  .app { display: grid; grid-template-columns: 252px minmax(0, 1fr); min-height: 100dvh; }
+
+  /* Barra lateral */
+  .lateral { background: var(--superficie); border-right: 1px solid var(--borde); display: flex; flex-direction: column; padding: 16px 12px; gap: 18px; position: sticky; top: 0; height: 100dvh; }
+  .logotipo { display: flex; align-items: center; gap: 10px; padding: 4px 8px; font-weight: 650; letter-spacing: -.01em; }
+  .marca__logo { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 6px; background: var(--acento); color: #fff; }
+  .institucion { border: 1px solid var(--borde); border-radius: var(--radio); padding: 10px 12px; display: grid; gap: 2px; }
+  .institucion strong { font-size: 13px; }
+  .institucion span { font-size: 12px; color: var(--tenue); }
+  .grupo-nav { display: grid; gap: 2px; }
+  .grupo-nav__titulo { font-size: 12px; color: var(--tenue); padding: 0 10px 4px; }
+  .enlace { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 6px; color: var(--texto); text-decoration: none; font-size: 13.5px; }
+  .enlace .icono { color: var(--tenue); }
+  .enlace--activo { background: var(--acento-suave); color: var(--acento); font-weight: 600; }
+  .enlace--activo .icono { color: var(--acento); }
+  .enlace__contador { margin-left: auto; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--tenue); }
+  .enlace--activo .enlace__contador { color: var(--acento); }
+  .lateral__pie { margin-top: auto; display: grid; gap: 10px; }
+  .ver-como { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--superficie-2); border: 1px solid var(--borde); border-radius: 7px; padding: 2px; }
+  .ver-como button { border: 0; background: transparent; font: inherit; font-size: 12px; padding: 5px 0; border-radius: 5px; color: var(--tenue); cursor: pointer; }
+  .ver-como button[aria-pressed="true"] { background: var(--superficie); color: var(--texto); box-shadow: 0 0 0 1px var(--borde); font-weight: 600; }
+  .usuario { display: flex; align-items: center; gap: 10px; padding: 4px 8px; }
+  .iniciales { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: #e9e7e1; color: #45413a; font-size: 12px; font-weight: 650; flex-shrink: 0; }
+  .usuario div { display: grid; line-height: 1.25; }
+  .usuario small { color: var(--tenue); font-size: 12px; }
+
+  /* Contenido */
+  .principal { display: grid; grid-template-rows: auto 1fr; min-width: 0; }
+  .superior { display: flex; align-items: center; gap: 12px; padding: 12px 28px; border-bottom: 1px solid var(--borde); background: var(--superficie); position: sticky; top: 0; z-index: 2; }
+  .migas { display: flex; gap: 8px; font-size: 13px; color: var(--tenue); }
+  .migas strong { color: var(--texto); font-weight: 600; }
+  .superior__acciones { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+  select, .boton { font: inherit; font-size: 13px; height: 34px; border-radius: 6px; border: 1px solid var(--borde-fuerte); background: var(--superficie); padding: 0 12px; color: var(--texto); }
+  .boton { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 550; transition: transform 160ms var(--ease-out), background-color 150ms ease; }
+  .boton:active { transform: scale(0.97); }
+  .boton--primario { background: var(--acento); border-color: var(--acento); color: #fff; }
+  @media (hover: hover) and (pointer: fine) {
+    .boton:hover { background: var(--superficie-2); }
+    .boton--primario:hover { background: var(--acento-hover); }
+    .enlace:not(.enlace--activo):hover { background: var(--superficie-2); }
+    tbody tr:hover td, tbody tr:hover th { background: #f3f3ef; }
+  }
+
+  .contenido { padding: 24px 28px 40px; display: grid; gap: 18px; align-content: start; }
+  .cabecera { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; }
+  h1 { font-size: 22px; letter-spacing: -.015em; line-height: 1.25; }
+  .meta { color: var(--tenue); margin-top: 4px; }
+  .estado { display: grid; justify-items: end; gap: 8px; }
+  .pasos { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--tenue); }
+  .paso { display: inline-flex; align-items: center; gap: 6px; }
+  .paso::before { content: ""; width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--borde-fuerte); }
+  .paso--hecho { color: var(--texto); }
+  .paso--hecho::before { background: var(--acento); border-color: var(--acento); }
+  .paso--actual { color: var(--acento); font-weight: 600; }
+  .paso--actual::before { border-color: var(--acento); box-shadow: 0 0 0 3px var(--acento-suave); }
+  .separador { width: 18px; height: 1px; background: var(--borde-fuerte); }
+  .etiqueta-estado { font-size: 12.5px; color: var(--tenue); }
+
+  .resumen { display: flex; flex-wrap: wrap; border: 1px solid var(--borde); border-radius: var(--radio); background: var(--superficie); }
+  .resumen div { padding: 12px 18px; display: grid; gap: 1px; border-left: 1px solid var(--borde); }
+  .resumen div:first-child { border-left: 0; }
+  .resumen strong { font-size: 18px; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+  .resumen span { font-size: 12.5px; color: var(--tenue); }
+  .resumen .mal { color: var(--mal); }
+
+  /* Planilla */
+  .hoja { background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--radio); overflow: hidden; }
+  .hoja__encabezado { display: grid; grid-template-columns: 1fr auto; gap: 16px; padding: 16px 20px; border-bottom: 1px solid var(--borde); }
+  .hoja__encabezado h2 { font-size: 15px; }
+  .hoja__encabezado p { font-size: 12.5px; color: var(--tenue); }
+  .hoja__datos { display: grid; grid-template-columns: auto auto; gap: 2px 16px; font-size: 12.5px; }
+  .hoja__datos dt { color: var(--tenue); }
+  .hoja__datos dd { margin: 0; font-weight: 550; }
+  .tabla-scroll { overflow-x: auto; }
+  table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
+  th, td { padding: 0 8px; height: 36px; border-bottom: 1px solid var(--borde); text-align: center; white-space: nowrap; background: var(--superficie); }
+  thead th { height: 44px; font-size: 12px; font-weight: 600; color: var(--tenue); background: var(--superficie-2); border-bottom: 1px solid var(--borde-fuerte); }
+  thead th small { display: block; font-weight: 500; font-size: 11px; }
+  .izq { text-align: left; }
+  .fijo { position: sticky; left: 0; z-index: 1; }
+  .fijo-2 { position: sticky; left: 44px; z-index: 1; }
+  .fijo-3 { position: sticky; left: 124px; z-index: 1; border-right: 1px solid var(--borde-fuerte); }
+  .col-total { border-left: 1px solid var(--borde-fuerte); }
+  .marca-p { color: var(--p); }
+  .marca { display: inline-grid; place-items: center; width: 24px; height: 22px; border-radius: 4px; font-weight: 650; font-size: 12px; }
+  .marca-t { color: var(--t); background: var(--t-bg); }
+  .marca-a { color: var(--a); background: var(--a-bg); }
+  .marca-l { color: var(--l); background: var(--l-bg); }
+  .codigo { color: var(--tenue); font-size: 12px; }
+  .pct { font-weight: 650; }
+  .pct-mal { color: var(--mal); }
+  .situacion { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 4px; }
+  .habilitado { color: var(--ok); background: var(--ok-bg); }
+  .inhabilitado { color: var(--mal); background: var(--mal-bg); }
+  .leyenda { display: flex; flex-wrap: wrap; gap: 6px 20px; padding: 12px 20px; font-size: 12.5px; color: var(--tenue); border-top: 1px solid var(--borde); }
+  .leyenda span { display: inline-flex; align-items: center; gap: 6px; }
+  .firmas { display: grid; grid-template-columns: 1fr 1fr auto; gap: 40px; padding: 28px 20px 20px; align-items: end; }
+  .firma { border-top: 1px solid var(--texto); padding-top: 6px; font-size: 12.5px; display: grid; }
+  .firma small { color: var(--tenue); }
+  .verificacion { font-size: 12px; color: var(--tenue); text-align: right; display: grid; }
+  .verificacion code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(--texto); font-size: 12px; }
+
+  @media print {
+    .lateral, .superior, .estado, .resumen { display: none; }
+    .app { display: block; } .contenido { padding: 0; }
+    .hoja { border: 0; } @page { size: A4 landscape; margin: 12mm; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="lateral" aria-label="Navegación">
+    <div class="logotipo"><span class="marca__logo"><svg class="icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></span>Registro de Asistencia</div>
+    <div class="institucion"><strong>Universidad Horizonte</strong><span>Semestre 2-2026 · vigente</span></div>
+
+    <nav class="grupo-nav" aria-label="Docente">
+      <p class="grupo-nav__titulo">Docencia</p>
+      <a class="enlace" href="#"><svg class="icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Clases de hoy</a>
+      <a class="enlace" href="#"><svg class="icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/></svg>Mis cursos</a>
+    </nav>
+    <nav class="grupo-nav" aria-label="Coordinación">
+      <p class="grupo-nav__titulo">Coordinación</p>
+      <a class="enlace" href="#"><svg class="icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>Planillas por validar<span class="enlace__contador">4</span></a>
+      <a class="enlace enlace--activo" href="#" aria-current="page"><svg class="icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>Reportes</a>
+      <a class="enlace" href="#"><svg class="icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M17 11l2 2 4-4"/></svg>Habilitados para examen</a>
+    </nav>
+    <nav class="grupo-nav" aria-label="Administración">
+      <p class="grupo-nav__titulo">Administración</p>
+      <a class="enlace" href="#"><svg class="icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>Estudiantes<span class="enlace__contador">412</span></a>
+      <a class="enlace" href="#"><svg class="icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 12 0v1"/></svg>Docentes</a>
+      <a class="enlace" href="#"><svg class="icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>Cursos y horarios</a>
+      <a class="enlace" href="#"><svg class="icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l10 5-10 5L2 7z"/><path d="M2 17l10 5 10-5M2 12l10 5 10-5"/></svg>Estructura académica</a>
+      <a class="enlace" href="#"><svg class="icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>Configuración</a>
+    </nav>
+
+    <div class="lateral__pie">
+      <div class="ver-como" role="group" aria-label="Ver como">
+        <button type="button" aria-pressed="false">Docente</button>
+        <button type="button" aria-pressed="true">Coordinación</button>
+        <button type="button" aria-pressed="false">Admin.</button>
+      </div>
+      <div class="usuario"><span class="iniciales">AP</span><div><strong>Lic. Ana Pérez</strong><small>Coordinación académica</small></div></div>
+    </div>
+  </aside>
+
+  <div class="principal">
+    <header class="superior">
+      <nav class="migas" aria-label="Ruta"><span>Reportes</span><span aria-hidden="true">/</span><span>Planilla mensual</span><span aria-hidden="true">/</span><strong>INF-210 · Grupo SA</strong></nav>
+      <div class="superior__acciones">
+        <select aria-label="Mes"><option>Noviembre 2026</option><option>Octubre 2026</option></select>
+        <button class="boton" type="button"><svg class="icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Excel</button>
+        <button class="boton" type="button" onclick="print()"><svg class="icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>Imprimir</button>
+        <button class="boton boton--primario" type="button">Validar planilla</button>
+      </div>
+    </header>
+
+    <main class="contenido">
+      <div class="cabecera">
+        <div>
+          <h1>Planilla de asistencia · Noviembre 2026</h1>
+          <p class="meta">Programación Orientada a Objetos (INF-210) · Grupo SA · Lic. Juan Vargas · Lun y Mié 08:00–09:30 · Laboratorio 3</p>
+        </div>
+        <div class="estado">
+          <div class="pasos" aria-label="Estado de la planilla">
+            <span class="paso paso--hecho">Borrador</span><span class="separador"></span>
+            <span class="paso paso--hecho">Enviada</span><span class="separador"></span>
+            <span class="paso paso--actual">Validación</span><span class="separador"></span>
+            <span class="paso">Emitida</span>
+          </div>
+          <p class="etiqueta-estado">Enviada por Lic. Juan Vargas el 26 de noviembre, 18:40</p>
+        </div>
+      </div>
+
+      <section class="resumen" aria-label="Resumen">
+        <div><strong>8</strong><span>Clases dictadas</span></div>
+        <div><strong>10</strong><span>Inscritos</span></div>
+        <div><strong id="r-prom">—</strong><span>Asistencia del grupo</span></div>
+        <div><strong class="mal" id="r-inh">—</strong><span>Inhabilitados (&lt; 80 %)</span></div>
+        <div><strong>0</strong><span>Clases sin registrar</span></div>
+      </section>
+
+      <section class="hoja" aria-labelledby="titulo-hoja">
+        <header class="hoja__encabezado">
+          <div>
+            <h2 id="titulo-hoja">Universidad Horizonte · Facultad de Ciencias y Tecnología</h2>
+            <p>Ingeniería de Sistemas · Semestre 3 · Periodo Semestre 2-2026</p>
+          </div>
+          <dl class="hoja__datos">
+            <dt>Materia</dt><dd>INF-210 Programación Orientada a Objetos</dd>
+            <dt>Docente</dt><dd>Lic. Juan Vargas</dd>
+          </dl>
+        </header>
+        <div class="tabla-scroll">
+          <table>
+            <thead><tr id="cabecera"></tr></thead>
+            <tbody id="filas"></tbody>
+          </table>
+        </div>
+        <div class="leyenda">
+          <span><span class="marca marca-p">P</span>Presente</span>
+          <span><span class="marca marca-t">T</span>Tardanza</span>
+          <span><span class="marca marca-a">A</span>Ausente</span>
+          <span><span class="marca marca-l">L</span>Licencia justificada (no se computa)</span>
+          <span>Habilitado con 80 % o más · 3 tardanzas equivalen a 1 falta</span>
+        </div>
+        <div class="firmas">
+          <div class="firma"><span>Lic. Juan Vargas</span><small>Docente</small></div>
+          <div class="firma"><span>Lic. Ana Pérez</span><small>Coordinación académica</small></div>
+          <div class="verificacion"><span>Emitido el 2 de diciembre de 2026</span><span>Verificación <code>PA-2611-INF210-7Q4K</code></span></div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<script>
+  // Datos de la maqueta (deterministas): lunes y miércoles de noviembre de 2026.
+  const fechas = [['lu', 2], ['mi', 4], ['lu', 9], ['mi', 11], ['lu', 16], ['mi', 18], ['lu', 23], ['mi', 25]];
+  const estudiantes = [
+    ['UH-21034', 'Ávila Rojas, Yuliana', 'PPPLPPTP'],
+    ['UH-22118', 'Chávez Mendoza, José', 'PAPATAPA'],
+    ['UH-21987', 'Ferrufino Paz, Yisel', 'PPPPPPPP'],
+    ['UH-22005', 'Gómez Áñez, Pedro', 'PPTPPPPA'],
+    ['UH-21456', 'Hinojosa Vaca, Lucía', 'PPPPPPPP'],
+    ['UH-22311', 'Hurtado Lino, Sebastián', 'PPPPTPPP'],
+    ['UH-21770', 'Ortiz Salazar, Líder', 'APPAPTAP'],
+    ['UH-22090', 'Vaca Durán, Emanuel', 'PPPPPPLP'],
+    ['UH-21622', 'Veizaga Peña, Nathaly', 'TPPPPPPP'],
+    ['UH-21309', 'Zambrana Cuéllar, Edgar', 'PPPAPPPP'],
+  ];
+  const cab = document.getElementById('cabecera');
+  cab.innerHTML = '<th class="fijo">N.º</th><th class="fijo-2 izq">Código</th><th class="fijo-3 izq">Apellidos y nombres</th>'
+    + fechas.map(([d, n]) => `<th>${n}<small>${d}</small></th>`).join('')
+    + '<th class="col-total">P</th><th>T</th><th>A</th><th>L</th><th>%</th><th class="izq">Situación</th>';
+  let suma = 0; let inhabilitados = 0;
+  document.getElementById('filas').innerHTML = estudiantes.map(([codigo, nombre, marcas], i) => {
+    const c = { P: 0, T: 0, A: 0, L: 0 };
+    [...marcas].forEach((m) => { c[m] += 1; });
+    const computables = c.P + c.T + c.A;
+    const validas = c.T - Math.floor(c.T / 3);
+    const pct = computables ? Math.round(((c.P + validas) / computables) * 1000) / 10 : 100;
+    suma += pct; if (pct < 80) inhabilitados += 1;
+    const celdas = [...marcas].map((m) => m === 'P'
+      ? '<td><span class="marca marca-p">P</span></td>'
+      : `<td><span class="marca marca-${m.toLowerCase()}">${m}</span></td>`).join('');
+    return `<tr><td class="fijo">${i + 1}</td><td class="fijo-2 izq codigo">${codigo}</td><th class="fijo-3 izq" scope="row">${nombre}</th>${celdas}`
+      + `<td class="col-total">${c.P}</td><td>${c.T}</td><td>${c.A}</td><td>${c.L}</td>`
+      + `<td class="pct ${pct < 80 ? 'pct-mal' : ''}">${pct.toLocaleString('es-BO')}</td>`
+      + `<td class="izq"><span class="situacion ${pct < 80 ? 'inhabilitado' : 'habilitado'}">${pct < 80 ? 'Inhabilitado' : 'Habilitado'}</span></td></tr>`;
+  }).join('');
+  document.getElementById('r-prom').textContent = `${(Math.round((suma / estudiantes.length) * 10) / 10).toLocaleString('es-BO')} %`;
+  document.getElementById('r-inh').textContent = inhabilitados;
+</script>
+</body>
+</html>
