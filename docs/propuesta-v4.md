@@ -85,3 +85,5 @@ Cambios clave:
 4. **Cierre:** pruebas, README y capturas.
 
 Maqueta de la pantalla central: [`propuesta-v4/maqueta.html`](propuesta-v4/maqueta.html).
+
+> **Análisis de ámbito:** ver [`decision-ambito.md`](decision-ambito.md). La normativa indica que los reportes oficiales tienen peso real en la universidad (habilitación al examen final) y no en el colegio (donde el registro oficial es el Cuaderno Pedagógico y el SIE). Recomendación: enfocar la v4 en universidades.
