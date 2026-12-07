@@ -1,57 +1,56 @@
-import { PoliticaAsistencia } from '../valores/PoliticaAsistencia.js';
+import { PoliticaAsistencia, Situacion } from '../valores/PoliticaAsistencia.js';
+import { TipoClase } from '../valores/BloqueHorario.js';
 
-/** Umbral por defecto (cada institución puede definir el suyo en su PoliticaAsistencia). */
-export const UMBRAL_RIESGO = 80;
-
-const comoPolitica = (p) => {
-  if (p instanceof PoliticaAsistencia) return p;
-  if (typeof p === 'number') return new PoliticaAsistencia({ umbralRiesgo: p });
-  return new PoliticaAsistencia(p ?? {});
-};
+const vacio = () => ({ presente: 0, tardanza: 0, ausente: 0, licencia: 0 });
 
 /**
- * Servicio de dominio (funciones puras, sin estado): calcula estadísticas
- * a partir de sesiones aplicando la política de la institución.
- * Solo cuentan las sesiones guardadas (cerradas); las abiertas son borradores.
+ * Servicio de dominio (funciones puras): asistencia de un estudiante en un
+ * curso según el reglamento. Solo cuentan las clases registradas. Si el
+ * reglamento fija un mínimo para prácticas, se calcula también por separado.
  */
-export function estadisticasDeEstudiante(estudianteId, sesiones, politica = PoliticaAsistencia.porDefecto()) {
-  const reglas = comoPolitica(politica);
-  const conteo = { presente: 0, tardanza: 0, ausente: 0, licencia: 0 };
-  let sesionesConRegistro = 0;
-  sesiones
-    .filter((s) => s.cerrada)
-    .forEach((s) => {
-      const r = s.registroDe(estudianteId);
-      if (!r) return;
-      sesionesConRegistro += 1;
-      conteo[r.estado] += 1;
-    });
-  const { porcentaje } = reglas.calcular(conteo);
+export function estadisticasDeEstudiante(estudianteId, sesiones, politica = PoliticaAsistencia.porDefecto(), { excepcionAprobada = false } = {}) {
+  const total = vacio();
+  const practica = vacio();
+  let clases = 0;
+  let clasesPractica = 0;
+  for (const s of sesiones) {
+    if (!s.registrada) continue;
+    const r = s.registroDe(estudianteId);
+    if (!r) continue;
+    clases += 1;
+    total[r.estado] += 1;
+    if (s.tipo === TipoClase.PRACTICA) {
+      clasesPractica += 1;
+      practica[r.estado] += 1;
+    }
+  }
+  const { porcentaje } = politica.calcular(total);
+  const porcentajePractica = clasesPractica ? politica.calcular(practica).porcentaje : null;
   return {
     estudianteId,
-    sesiones: sesionesConRegistro,
-    ...conteo,
+    clases,
+    ...total,
     porcentaje,
-    enRiesgo: reglas.estaEnRiesgo(porcentaje),
+    porcentajePractica,
+    situacion: politica.situacion({ porcentaje, porcentajePractica, excepcionAprobada }),
+    enRiesgo: porcentaje !== null && porcentaje < politica.umbralExamen,
   };
 }
 
-/** Promedio ponderado del curso (asistencias / registros computables de estudiantes vigentes). */
-export function estadisticasDeCurso(curso, sesiones, politica = PoliticaAsistencia.porDefecto()) {
-  const reglas = comoPolitica(politica);
-  const cerradas = sesiones.filter((s) => s.cerrada && s.cursoId === curso.id);
-  const porEstudiante = curso.estudiantes.map((e) => estadisticasDeEstudiante(e.id, cerradas, reglas));
+/** Resumen de un curso: estadísticas por estudiante y totales por situación. */
+export function estadisticasDeCurso(estudianteIds, sesiones, politica = PoliticaAsistencia.porDefecto(), excepcionesAprobadas = new Set()) {
+  const porEstudiante = estudianteIds.map((id) => estadisticasDeEstudiante(id, sesiones, politica, { excepcionAprobada: excepcionesAprobadas.has(id) }));
   const totales = porEstudiante.reduce((acc, e) => {
-    const { asistidas, computables } = reglas.calcular(e);
+    const { asistidas, computables } = politica.calcular(e);
     return { asistidas: acc.asistidas + asistidas, computables: acc.computables + computables };
   }, { asistidas: 0, computables: 0 });
-  const fechas = cerradas.map((s) => s.fecha).sort();
+  const contar = (situacion) => porEstudiante.filter((e) => e.situacion === situacion).length;
   return {
-    cursoId: curso.id,
-    sesionesRegistradas: cerradas.length,
-    porcentajePromedio: totales.computables === 0 ? null : Math.round((totales.asistidas / totales.computables) * 1000) / 10,
-    estudiantesEnRiesgo: porEstudiante.filter((e) => e.enRiesgo).length,
-    ultimaSesion: fechas.at(-1) ?? null,
     porEstudiante,
+    clasesRegistradas: sesiones.filter((s) => s.registrada).length,
+    porcentajePromedio: totales.computables ? Math.round((totales.asistidas / totales.computables) * 1000) / 10 : null,
+    habilitados: contar(Situacion.HABILITADO) + contar(Situacion.HABILITADO_EXCEPCION),
+    requierenExcepcion: contar(Situacion.REQUIERE_EXCEPCION),
+    inhabilitados: contar(Situacion.INHABILITADO),
   };
 }

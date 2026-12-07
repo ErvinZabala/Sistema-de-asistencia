@@ -28,34 +28,31 @@ const dispositivos = {
 const vistas = process.env.VISTAS
   ? process.env.VISTAS.split(',').map((p) => { const [nombre, ruta] = p.split('='); return { nombre, ruta }; })
   : [
-    { nombre: 'inicio', ruta: '#/', institucion: 'uni-horizonte' },
+    { nombre: 'planillas', ruta: '#/planillas', prefs: { rol: 'coordinacion' } },
+    { nombre: 'planilla', ruta: '#/planilla/com210-sa?mes=2026-11', prefs: { rol: 'coordinacion' } },
     {
-      nombre: 'curso',
-      ruta: '#/curso/poo',
-      institucion: 'uni-horizonte',
-      // Reabre la clase (si ya estaba guardada) y marca algunos estados para mostrar la interacción real.
+      nombre: 'registro',
+      ruta: '#/clase/inf210-sa',
+      prefs: { rol: 'docente', docenteId: 'd-vargas' },
+      // Marca algunas excepciones para mostrar la interacción real.
       accion: `(async () => {
-        document.querySelector('[data-accion="editar"]')?.click();
-        await new Promise((r) => setTimeout(r, 700));
-        const t = [...document.querySelectorAll('estudiante-asistencia')];
-        t[0]?.querySelector('[data-estado="tardanza"]')?.click();
-        t[2]?.querySelector('[data-estado="ausente"]')?.click();
-        t[1]?.querySelector('[data-estado="licencia"]')?.click();
-        const area = t[1]?.querySelector('textarea');
-        if (area) { area.value = 'Cita médica con certificado'; area.dispatchEvent(new Event('input', { bubbles: true })); area.blur(); }
-        document.querySelectorAll('.toast').forEach((t) => t.remove());
+        const filas = () => [...document.querySelectorAll('#filas tr')];
+        filas()[1]?.querySelector('[data-estado="ausente"]')?.click();
+        filas()[3]?.querySelector('[data-estado="tardanza"]')?.click();
+        filas()[5]?.querySelector('[data-estado="licencia"]')?.click();
+        const motivo = document.querySelector('#filas .motivo');
+        if (motivo) { motivo.value = 'Cita médica con certificado'; motivo.dispatchEvent(new Event('input', { bubbles: true })); motivo.blur(); }
         window.scrollTo(0, 0);
       })()`,
     },
-    { nombre: 'reporte', ruta: '#/curso/poo/reporte', institucion: 'uni-horizonte' },
-    { nombre: 'horario', ruta: '#/horario', institucion: 'uni-horizonte' },
-    { nombre: 'estructura', ruta: '#/estructura', institucion: 'uni-horizonte' },
-    { nombre: 'colegio-inicio', ruta: '#/', institucion: 'ue-arcoiris' },
-    { nombre: 'colegio-horario', ruta: '#/horario', institucion: 'ue-arcoiris' },
-    { nombre: 'configuracion', ruta: '#/configuracion', institucion: 'ue-arcoiris' },
+    { nombre: 'hoy', ruta: '#/hoy', prefs: { rol: 'docente', docenteId: 'd-vargas' } },
+    { nombre: 'habilitados', ruta: '#/habilitados?curso=inf110-sa', prefs: { rol: 'coordinacion' } },
+    { nombre: 'consolidado', ruta: '#/consolidado', prefs: { rol: 'coordinacion' } },
+    { nombre: 'cursos', ruta: '#/cursos', prefs: { rol: 'administracion' } },
+    { nombre: 'estudiante', ruta: '#/estudiante/s3-01', prefs: { rol: 'administracion' } },
   ];
 
-const CLAVE_PREFERENCIAS = 'gestor-asistencias:v3:preferencias';
+const CLAVE_PREFERENCIAS = 'registro-asistencia:v4:preferencias';
 
 // Tema: TEMA=light (por defecto) o TEMA=dark.
 const tema = process.env.TEMA ?? 'light';
@@ -116,11 +113,11 @@ try {
     await cdp.enviar('Emulation.setDeviceMetricsOverride', metricas);
     for (const vista of vistas) {
       // Elige la institución activa guardando la preferencia antes de cargar la vista.
-      if (vista.institucion) {
+      if (vista.prefs) {
         await cdp.enviar('Page.navigate', { url: `${base}/` });
         await esperar(800);
         await cdp.enviar('Runtime.evaluate', {
-          expression: `localStorage.setItem('${CLAVE_PREFERENCIAS}', JSON.stringify({ institucionActiva: '${vista.institucion}' }))`,
+          expression: `localStorage.setItem('${CLAVE_PREFERENCIAS}', JSON.stringify(${JSON.stringify(vista.prefs)}))`,
         });
       }
       // Carga completa en cada vista (evita arrastrar estado de la anterior).

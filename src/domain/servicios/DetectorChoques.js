@@ -1,31 +1,31 @@
 /**
- * Servicio de dominio: detecta choques de horario de un bloque nuevo
- * contra los cursos del mismo periodo.
- * - Choque de aula: la misma aula ocupada a la misma hora.
- * - Choque de docente: el mismo docente en dos clases a la vez.
+ * Servicio de dominio: choques de horario.
+ * - Aula ocupada a la misma hora.
+ * - Docente con dos clases a la vez.
+ * - Estudiante inscrito en dos cursos que se cruzan.
  */
-const normalizar = (t) => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
-
-export function detectarChoques(bloque, { cursoId, docente }, cursos) {
+export function detectarChoques(bloque, { cursoId, docenteId }, cursos) {
   const choques = [];
   for (const curso of cursos) {
     if (curso.id === cursoId) continue;
     for (const otro of curso.horario) {
       if (!bloque.seCruzaCon(otro)) continue;
-      if (bloque.aulaId && otro.aulaId === bloque.aulaId) {
-        choques.push({ tipo: 'aula', cursoId: curso.id, curso: curso.nombre, bloque: otro });
-      }
-      if (docente && normalizar(curso.docente) === normalizar(docente)) {
-        choques.push({ tipo: 'docente', cursoId: curso.id, curso: curso.nombre, bloque: otro });
-      }
+      if (bloque.aulaId && otro.aulaId === bloque.aulaId) choques.push({ tipo: 'aula', cursoId: curso.id, bloque: otro });
+      if (docenteId && curso.docenteId === docenteId) choques.push({ tipo: 'docente', cursoId: curso.id, bloque: otro });
     }
   }
   return choques;
 }
 
-export function describirChoque(choque, nombreAula = 'el aula') {
-  const franja = `${choque.bloque.nombreDia} ${choque.bloque.inicio}–${choque.bloque.fin}`;
-  return choque.tipo === 'aula'
-    ? `${nombreAula} ya está ocupada el ${franja} por "${choque.curso}".`
-    : `El docente ya dicta "${choque.curso}" el ${franja}.`;
+/** Choques entre el horario de un curso y los cursos en los que el estudiante ya está inscrito. */
+export function choquesDeEstudiante(cursoNuevo, cursosInscritos) {
+  const choques = [];
+  for (const curso of cursosInscritos) {
+    if (curso.id === cursoNuevo.id) continue;
+    for (const b of cursoNuevo.horario) {
+      const otro = curso.horario.find((x) => x.seCruzaCon(b));
+      if (otro) choques.push({ tipo: 'estudiante', cursoId: curso.id, bloque: otro });
+    }
+  }
+  return choques;
 }

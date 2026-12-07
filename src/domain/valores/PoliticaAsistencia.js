@@ -2,23 +2,43 @@ import { ErrorValidacion } from '../errores.js';
 
 const redondear = (n) => Math.round(n * 10) / 10;
 
+const entero = (valor, campo, mensaje, min, max) => {
+  const n = Number(valor);
+  if (!Number.isInteger(n) || n < min || n > max) throw new ErrorValidacion(mensaje, campo);
+  return n;
+};
+
+/** Situación de un estudiante frente al examen final. */
+export const Situacion = Object.freeze({
+  SIN_DATOS: 'sin-datos',
+  HABILITADO: 'habilitado',
+  HABILITADO_EXCEPCION: 'habilitado-excepcion',
+  REQUIERE_EXCEPCION: 'requiere-excepcion',
+  INHABILITADO: 'inhabilitado',
+});
+
 /**
- * Value object: reglas de asistencia de una institución.
- * Cada colegio o universidad define las suyas (no hay un estándar único).
+ * Value object: reglamento de asistencia de la universidad.
+ * Modela las reglas habituales en Bolivia: 80 % para rendir el examen final,
+ * excepción con justificativos a partir de un mínimo (p. ej. 70 %) y, en
+ * algunas universidades, un umbral más alto para las clases prácticas.
  */
 export class PoliticaAsistencia {
-  constructor({ umbralRiesgo = 80, tardanzaCuentaComoAsistencia = true, tardanzasPorFalta = 0 } = {}) {
-    const umbral = Number(umbralRiesgo);
-    if (!Number.isInteger(umbral) || umbral < 50 || umbral > 100) {
-      throw new ErrorValidacion('El umbral de riesgo debe ser un número entero entre 50 y 100.', 'umbralRiesgo');
-    }
-    const porFalta = Number(tardanzasPorFalta);
-    if (!Number.isInteger(porFalta) || porFalta < 0 || porFalta > 10) {
-      throw new ErrorValidacion('Las tardanzas por falta deben estar entre 0 (desactivado) y 10.', 'tardanzasPorFalta');
-    }
-    this.umbralRiesgo = umbral;
+  constructor({
+    umbralExamen = 80,
+    umbralExcepcion = 70,
+    umbralPractica = null,
+    tardanzaCuentaComoAsistencia = true,
+    tardanzasPorFalta = 3,
+  } = {}) {
+    this.umbralExamen = entero(umbralExamen, 'umbralExamen', 'El mínimo para el examen debe estar entre 50 y 100 %.', 50, 100);
+    this.umbralExcepcion = entero(umbralExcepcion, 'umbralExcepcion',
+      `El mínimo con excepción debe estar entre 0 (sin excepción) y ${this.umbralExamen} %.`, 0, this.umbralExamen);
+    this.umbralPractica = umbralPractica === null || umbralPractica === '' || umbralPractica === undefined
+      ? null
+      : entero(umbralPractica, 'umbralPractica', `El mínimo de prácticas debe estar entre ${this.umbralExamen} y 100 %.`, this.umbralExamen, 100);
     this.tardanzaCuentaComoAsistencia = tardanzaCuentaComoAsistencia === true || tardanzaCuentaComoAsistencia === 'true';
-    this.tardanzasPorFalta = porFalta;
+    this.tardanzasPorFalta = entero(tardanzasPorFalta, 'tardanzasPorFalta', 'Las tardanzas por falta deben estar entre 0 (no se convierten) y 10.', 0, 10);
     Object.freeze(this);
   }
 
@@ -27,33 +47,42 @@ export class PoliticaAsistencia {
   }
 
   /**
-   * Aplica la política a un conteo de estados.
-   * - Las licencias nunca penalizan (no entran en el denominador).
-   * - Si la tardanza no cuenta, equivale a una falta.
-   * - Si cuenta, cada `tardanzasPorFalta` tardanzas se convierte en una falta.
+   * Porcentaje de asistencia de un conteo:
+   * las licencias no se computan; la tardanza cuenta o no según el reglamento,
+   * y cada N tardanzas se convierte en una falta.
    */
   calcular({ presente = 0, tardanza = 0, ausente = 0 }) {
     const computables = presente + tardanza + ausente;
     let tardanzasValidas = 0;
     if (this.tardanzaCuentaComoAsistencia) {
-      const convertidas = this.tardanzasPorFalta > 0 ? Math.floor(tardanza / this.tardanzasPorFalta) : 0;
-      tardanzasValidas = tardanza - convertidas;
+      tardanzasValidas = tardanza - (this.tardanzasPorFalta > 0 ? Math.floor(tardanza / this.tardanzasPorFalta) : 0);
     }
     const asistidas = presente + tardanzasValidas;
-    return {
-      asistidas,
-      computables,
-      porcentaje: computables === 0 ? null : redondear((asistidas / computables) * 100),
-    };
+    return { asistidas, computables, porcentaje: computables === 0 ? null : redondear((asistidas / computables) * 100) };
   }
 
-  estaEnRiesgo(porcentaje) {
-    return porcentaje !== null && porcentaje !== undefined && porcentaje < this.umbralRiesgo;
+  /** Situación frente al examen final (teoría y, si aplica, prácticas). */
+  situacion({ porcentaje, porcentajePractica = null, excepcionAprobada = false }) {
+    if (porcentaje === null || porcentaje === undefined) return Situacion.SIN_DATOS;
+    const practicaInsuficiente = this.umbralPractica !== null && porcentajePractica !== null && porcentajePractica < this.umbralPractica;
+    if (practicaInsuficiente) return Situacion.INHABILITADO;
+    if (porcentaje >= this.umbralExamen) return Situacion.HABILITADO;
+    if (this.umbralExcepcion > 0 && porcentaje >= this.umbralExcepcion) {
+      return excepcionAprobada ? Situacion.HABILITADO_EXCEPCION : Situacion.REQUIERE_EXCEPCION;
+    }
+    return Situacion.INHABILITADO;
+  }
+
+  /** ¿El porcentaje permite solicitar una excepción? */
+  admiteExcepcion(porcentaje) {
+    return porcentaje !== null && this.umbralExcepcion > 0 && porcentaje >= this.umbralExcepcion && porcentaje < this.umbralExamen;
   }
 
   aPlano() {
     return {
-      umbralRiesgo: this.umbralRiesgo,
+      umbralExamen: this.umbralExamen,
+      umbralExcepcion: this.umbralExcepcion,
+      umbralPractica: this.umbralPractica,
       tardanzaCuentaComoAsistencia: this.tardanzaCuentaComoAsistencia,
       tardanzasPorFalta: this.tardanzasPorFalta,
     };

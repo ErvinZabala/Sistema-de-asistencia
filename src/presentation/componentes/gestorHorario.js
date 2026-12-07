@@ -16,7 +16,7 @@ export async function abrirGestorHorario({ curso, aulas, agregarBloqueHorario, q
   let cambio = false;
 
   await abrirDialogo({
-    titulo: `Horario · ${curso.nombre}`,
+    titulo: `Horario · ${curso.sigla} ${curso.materia} · Grupo ${curso.grupo}`,
     clase: 'dialogo--horario',
     cuerpo: html`
       <div class="gestor-horario">
@@ -29,6 +29,9 @@ export async function abrirGestorHorario({ curso, aulas, agregarBloqueHorario, q
             </label>
             <label class="campo"><span>Inicio</span><input type="time" name="inicio" value="08:00" min="06:00" max="23:00" step="300" required></label>
             <label class="campo"><span>Fin</span><input type="time" name="fin" value="09:30" min="06:00" max="23:00" step="300" required></label>
+            <label class="campo"><span>Tipo</span>
+              <select name="tipo"><option value="teoria">Teoría</option><option value="practica">Práctica</option></select>
+            </label>
             <label class="campo"><span>Aula</span>
               <select name="aulaId">
                 <option value="">${curso.aula ? `Aula del curso (${curso.aula.nombre})` : 'Sin aula'}</option>
@@ -52,7 +55,7 @@ export async function abrirGestorHorario({ curso, aulas, agregarBloqueHorario, q
           : html`${horario.map((b) => html`
               <li class="bloque-item">
                 <span class="bloque-item__dia">${b.nombreDia}</span>
-                <span>${b.inicio}–${b.fin}</span>
+                <span>${b.inicio}–${b.fin} · ${b.tipo === 'practica' ? 'Práctica' : 'Teoría'}</span>
                 <span class="texto-tenue">${b.aula ?? curso.aula?.nombre ?? 'Sin aula'}</span>
                 <button type="button" class="boton-icono boton-icono--suave" data-dia="${b.dia}" data-inicio="${b.inicio}"
                   aria-label="Quitar ${b.nombreDia} ${b.inicio}">${iconos.basura}</button>
@@ -85,6 +88,7 @@ export async function abrirGestorHorario({ curso, aulas, agregarBloqueHorario, q
             inicio: datos.get('inicio'),
             fin: datos.get('fin'),
             aulaId: datos.get('aulaId') || null,
+            tipo: datos.get('tipo'),
           });
           cambio = true;
           pintar();

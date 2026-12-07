@@ -1,49 +1,37 @@
-import { ErrorValidacion } from '../errores.js';
+import { ErrorReglaNegocio, ErrorValidacion } from '../errores.js';
+import { correo, iniciales, nombrePersona } from '../valores/Texto.js';
 
-export const EDAD_MINIMA = 3; // el rango fino depende del tipo de institución (PlantillaInstitucion)
-export const EDAD_MAXIMA = 99;
-const PATRON_NOMBRE = /^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ' .-]+$/;
+const PATRON_CODIGO = /^[A-Z]{2,4}-?\d{4,8}$/;
 
-/** Entidad Estudiante: se valida a sí misma al construirse (siempre en estado válido). */
+/**
+ * Entidad Estudiante: pertenece al padrón de la universidad (no a un curso).
+ * Se inscribe en varios cursos a través de Inscripcion.
+ */
 export class Estudiante {
-  constructor({ id, nombre, edad, avatar = null }) {
-    if (!id || typeof id !== 'string') {
-      throw new ErrorValidacion('El estudiante necesita un identificador.', 'id');
+  constructor({ id, codigo, apellidos, nombres, carreraId = null, correo: email = null, activo = true }) {
+    if (!id) throw new ErrorValidacion('El estudiante necesita un identificador.', 'id');
+    const cod = String(codigo ?? '').trim().toUpperCase();
+    if (!PATRON_CODIGO.test(cod)) {
+      throw new ErrorValidacion('El código universitario debe tener el formato LETRAS-NÚMEROS (ej. UH-21034).', 'codigo');
     }
     this.id = id;
-    this.nombre = Estudiante.validarNombre(nombre);
-    this.edad = Estudiante.validarEdad(edad);
-    this.avatar = avatar || null;
-    Object.freeze(this);
+    this.codigo = cod;
+    this.apellidos = nombrePersona(apellidos, 'apellidos', 'Los apellidos');
+    this.nombres = nombrePersona(nombres, 'nombres', 'Los nombres');
+    this.carreraId = carreraId;
+    this.correo = correo(email);
+    this.activo = activo !== false;
   }
 
-  static validarNombre(nombre) {
-    const limpio = String(nombre ?? '').trim().replace(/\s+/g, ' ');
-    if (limpio.length < 3) {
-      throw new ErrorValidacion('El nombre debe tener al menos 3 caracteres.', 'nombre');
-    }
-    if (limpio.length > 60) {
-      throw new ErrorValidacion('El nombre no puede superar los 60 caracteres.', 'nombre');
-    }
-    if (!PATRON_NOMBRE.test(limpio)) {
-      throw new ErrorValidacion('El nombre solo puede contener letras y espacios.', 'nombre');
-    }
-    return limpio;
-  }
+  /** Formato oficial de listas: "Apellidos, Nombres". */
+  get nombreCompleto() { return `${this.apellidos}, ${this.nombres}`; }
 
-  static validarEdad(edad) {
-    const numero = typeof edad === 'string' && edad.trim() !== '' ? Number(edad) : edad;
-    if (!Number.isInteger(numero)) {
-      throw new ErrorValidacion('La edad debe ser un número entero.', 'edad');
-    }
-    if (numero < EDAD_MINIMA || numero > EDAD_MAXIMA) {
-      throw new ErrorValidacion(`La edad debe estar entre ${EDAD_MINIMA} y ${EDAD_MAXIMA} años.`, 'edad');
-    }
-    return numero;
-  }
+  get nombreCorto() { return `${this.nombres.split(' ')[0]} ${this.apellidos.split(' ')[0]}`; }
 
-  /** Clave para detectar duplicados sin importar mayúsculas ni tildes. */
-  get claveNombre() {
-    return this.nombre.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  get iniciales() { return iniciales(this.nombres, this.apellidos); }
+
+  darDeBaja() {
+    if (!this.activo) throw new ErrorReglaNegocio('El estudiante ya está dado de baja.');
+    this.activo = false;
   }
 }

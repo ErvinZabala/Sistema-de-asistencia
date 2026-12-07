@@ -55,8 +55,11 @@ export class Enrutador {
     this.contenedor.setAttribute('aria-busy', 'true');
     window.scrollTo({ top: 0 });
     document.querySelectorAll('[data-nav]').forEach((a) => {
-      a.classList.toggle('nav__enlace--activo', coincidencia?.r.nav === a.dataset.nav);
+      const activo = coincidencia?.r.nav === a.dataset.nav;
+      a.classList.toggle('enlace--activo', activo);
+      if (activo) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
+    this.alNavegar?.(coincidencia?.r ?? null);
 
     try {
       if (!coincidencia) {
@@ -74,7 +77,7 @@ export class Enrutador {
           <p class="pagina-error__codigo">${error.name === 'ErrorNoEncontrado' ? '404' : 'Error'}</p>
           <h1>${error.name === 'ErrorNoEncontrado' ? 'No encontrado' : 'Algo salió mal'}</h1>
           <p class="texto-tenue">${mensajeDeError(error)}</p>
-          <a class="boton boton--primario" href="#/">Volver al panel</a>
+          <a class="boton boton--primario" href="#/">Volver al inicio</a>
         </section>`;
     } finally {
       this.contenedor.removeAttribute('aria-busy');

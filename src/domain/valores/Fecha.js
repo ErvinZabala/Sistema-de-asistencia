@@ -23,3 +23,39 @@ export function validarFechaDeSesion(fecha, hoy) {
   }
   return fecha;
 }
+
+/** Suma (o resta) días a una fecha 'AAAA-MM-DD'. */
+export function sumarDias(fechaIso, dias) {
+  const [a, m, d] = fechaIso.split('-').map(Number);
+  return new Date(Date.UTC(a, m - 1, d + dias)).toISOString().slice(0, 10);
+}
+
+const PATRON_MES = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+export const esMesValido = (mes) => typeof mes === 'string' && PATRON_MES.test(mes);
+
+/** Mes 'AAAA-MM' de una fecha. */
+export const mesDe = (fechaIso) => fechaIso.slice(0, 7);
+
+/** Primer y último día de un mes 'AAAA-MM'. */
+export function limitesDelMes(mes) {
+  if (!esMesValido(mes)) throw new ErrorValidacion('El mes no es válido (formato AAAA-MM).', 'mes');
+  const [a, m] = mes.split('-').map(Number);
+  const ultimo = new Date(Date.UTC(a, m, 0)).getUTCDate();
+  return { desde: `${mes}-01`, hasta: `${mes}-${String(ultimo).padStart(2, '0')}` };
+}
+
+/** Meses 'AAAA-MM' entre dos fechas (inclusive). */
+export function mesesEntre(desde, hasta) {
+  const meses = [];
+  let [a, m] = desde.slice(0, 7).split('-').map(Number);
+  const fin = hasta.slice(0, 7);
+  for (;;) {
+    const mes = `${a}-${String(m).padStart(2, '0')}`;
+    meses.push(mes);
+    if (mes >= fin) break;
+    m += 1;
+    if (m > 12) { m = 1; a += 1; }
+  }
+  return meses;
+}

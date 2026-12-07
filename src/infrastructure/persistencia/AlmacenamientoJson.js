@@ -13,11 +13,17 @@ export class ErrorPersistencia extends Error {
  * Serializa a JSON y aísla los errores técnicos.
  */
 export class AlmacenamientoJson {
-  constructor(storage, prefijo = 'gestor-asistencias:v3:') {
+  constructor(storage, prefijo = 'registro-asistencia:v4:') {
     if (!storage) throw new ErrorPersistencia('No hay almacenamiento disponible en este navegador.');
     this.storage = storage;
     this.prefijo = prefijo;
+    this.versiones = new Map();
   }
+
+  /** Cambia cada vez que se escribe o elimina la clave: permite invalidar cachés. */
+  version(clave) { return this.versiones.get(clave) ?? 0; }
+
+  #cambio(clave) { this.versiones.set(clave, this.version(clave) + 1); }
 
   leer(clave, porDefecto) {
     let crudo;
@@ -37,6 +43,7 @@ export class AlmacenamientoJson {
   escribir(clave, valor) {
     try {
       this.storage.setItem(this.prefijo + clave, JSON.stringify(valor));
+      this.#cambio(clave);
     } catch (e) {
       throw new ErrorPersistencia('No se pudo guardar: el almacenamiento del navegador está lleno o bloqueado.', e);
     }
@@ -44,5 +51,6 @@ export class AlmacenamientoJson {
 
   eliminar(clave) {
     this.storage.removeItem(this.prefijo + clave);
+    this.#cambio(clave);
   }
 }

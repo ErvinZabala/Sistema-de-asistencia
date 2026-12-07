@@ -1,139 +1,102 @@
-import { ErrorReglaNegocio, ErrorValidacion, ErrorNoEncontrado } from '../errores.js';
+import { ErrorNoEncontrado, ErrorValidacion } from '../errores.js';
 import { EstadoAsistencia, ESTADOS, esEstadoValido } from '../valores/EstadoAsistencia.js';
-import { PoliticaAsistencia } from '../valores/PoliticaAsistencia.js';
-import { esFechaValida, validarFechaDeSesion } from '../valores/Fecha.js';
+import { esFechaValida } from '../valores/Fecha.js';
+import { TipoClase } from '../valores/BloqueHorario.js';
 
 export const LARGO_MINIMO_JUSTIFICACION = 5;
 export const LARGO_MAXIMO_JUSTIFICACION = 200;
 
 /**
- * Aggregate SesionAsistencia: la asistencia de un curso en una fecha.
- * Una sesión cerrada (guardada) es de solo lectura hasta que se reabre.
+ * Aggregate Clase (sesión de asistencia): un bloque del horario de un curso
+ * en una fecha concreta. Se identifica por curso + fecha + hora de inicio,
+ * así un curso puede tener dos clases el mismo día.
+ * Si se puede editar o no lo decide la Planilla del mes (enviada o validada = bloqueada).
  */
 export class SesionAsistencia {
   #registros = new Map();
 
-  constructor({ cursoId, fecha, registros = [], cerrada = false, cerradaEn = null }) {
-    if (!cursoId) throw new ErrorValidacion('La sesión necesita un curso.', 'cursoId');
-    if (!esFechaValida(fecha)) throw new ErrorValidacion('La fecha de la sesión no es válida.', 'fecha');
+  constructor({ cursoId, fecha, inicio, tipo = TipoClase.TEORIA, registros = [], registradaEn = null }) {
+    if (!cursoId) throw new ErrorValidacion('La clase necesita un curso.', 'cursoId');
+    if (!esFechaValida(fecha)) throw new ErrorValidacion('La fecha de la clase no es válida.', 'fecha');
+    if (!/^\d{2}:\d{2}$/.test(inicio ?? '')) throw new ErrorValidacion('La clase necesita su hora de inicio.', 'inicio');
     this.cursoId = cursoId;
     this.fecha = fecha;
-    this.cerrada = Boolean(cerrada);
-    this.cerradaEn = cerradaEn;
-    registros.forEach(({ estudianteId, estado, justificacion }) => {
-      this.#registros.set(estudianteId, SesionAsistencia.#crearRegistro(estudianteId, estado, justificacion));
+    this.inicio = inicio;
+    this.tipo = tipo;
+    this.registradaEn = registradaEn;
+    registros.forEach((r) => this.#registros.set(r.estudianteId, SesionAsistencia.#registro(r.estudianteId, r.estado, r.justificacion)));
+  }
+
+  static idDe(cursoId, fecha, inicio) {
+    return `${cursoId}:${fecha}:${inicio}`;
+  }
+
+  /** Clase nueva con todos los inscritos como presentes (solo se marcan las excepciones). */
+  static iniciar({ cursoId, fecha, inicio, tipo }, estudianteIds) {
+    const s = new SesionAsistencia({ cursoId, fecha, inicio, tipo });
+    estudianteIds.forEach((id) => s.#registros.set(id, SesionAsistencia.#registro(id, EstadoAsistencia.PRESENTE)));
+    return s;
+  }
+
+  static #registro(estudianteId, estado, justificacion = '') {
+    if (!esEstadoValido(estado)) throw new ErrorValidacion(`Estado inválido: "${estado}". Use: ${ESTADOS.join(', ')}.`, 'estado');
+    const textoJ = estado === EstadoAsistencia.LICENCIA ? String(justificacion ?? '').trim() : '';
+    if (textoJ.length > LARGO_MAXIMO_JUSTIFICACION) {
+      throw new ErrorValidacion(`El motivo no puede superar ${LARGO_MAXIMO_JUSTIFICACION} caracteres.`, 'justificacion', { estudiantes: [estudianteId] });
+    }
+    return Object.freeze({ estudianteId, estado, justificacion: textoJ });
+  }
+
+  get id() { return SesionAsistencia.idDe(this.cursoId, this.fecha, this.inicio); }
+
+  get registros() { return [...this.#registros.values()]; }
+
+  get registrada() { return this.registradaEn !== null; }
+
+  registroDe(estudianteId) { return this.#registros.get(estudianteId) ?? null; }
+
+  /** Ajusta la lista a los inscritos vigentes en la fecha (nuevos como presentes, retirados fuera). */
+  sincronizar(estudianteIds) {
+    const vigentes = new Set(estudianteIds);
+    estudianteIds.forEach((id) => {
+      if (!this.#registros.has(id)) this.#registros.set(id, SesionAsistencia.#registro(id, EstadoAsistencia.PRESENTE));
     });
-  }
-
-  /** Abre una sesión nueva con todos los estudiantes del curso marcados como presentes. */
-  static iniciar(curso, fecha, hoy) {
-    validarFechaDeSesion(fecha, hoy);
-    const sesion = new SesionAsistencia({ cursoId: curso.id, fecha });
-    sesion.sincronizarCon(curso);
-    return sesion;
-  }
-
-  static #crearRegistro(estudianteId, estado, justificacion = '') {
-    if (!esEstadoValido(estado)) {
-      throw new ErrorValidacion(`Estado de asistencia inválido: "${estado}". Use: ${ESTADOS.join(', ')}.`, 'estado');
-    }
-    const texto = estado === EstadoAsistencia.LICENCIA ? String(justificacion ?? '').trim() : '';
-    if (texto.length > LARGO_MAXIMO_JUSTIFICACION) {
-      throw new ErrorValidacion(
-        `La justificación no puede superar ${LARGO_MAXIMO_JUSTIFICACION} caracteres.`,
-        'justificacion',
-        { estudiantes: [estudianteId] },
-      );
-    }
-    return Object.freeze({ estudianteId, estado, justificacion: texto });
-  }
-
-  get id() {
-    return `${this.cursoId}:${this.fecha}`;
-  }
-
-  get registros() {
-    return [...this.#registros.values()];
-  }
-
-  registroDe(estudianteId) {
-    return this.#registros.get(estudianteId) ?? null;
-  }
-
-  #asegurarAbierta() {
-    if (this.cerrada) {
-      throw new ErrorReglaNegocio('La asistencia de esta fecha ya fue guardada. Reábrala para editarla.');
-    }
-  }
-
-  /** Agrega como "presente" a los estudiantes del curso que aún no tienen registro (solo si está abierta). */
-  sincronizarCon(curso) {
-    if (this.cerrada) return this;
-    curso.estudiantes.forEach((e) => {
-      if (!this.#registros.has(e.id)) {
-        this.#registros.set(e.id, SesionAsistencia.#crearRegistro(e.id, EstadoAsistencia.PRESENTE));
-      }
-    });
-    for (const id of [...this.#registros.keys()]) {
-      if (!curso.tieneEstudiante(id)) this.#registros.delete(id);
-    }
+    [...this.#registros.keys()].forEach((id) => { if (!vigentes.has(id)) this.#registros.delete(id); });
     return this;
   }
 
   marcar(estudianteId, estado, justificacion = '') {
-    this.#asegurarAbierta();
     if (!this.#registros.has(estudianteId)) {
-      throw new ErrorNoEncontrado('El estudiante no forma parte de esta sesión.', { estudianteId });
+      throw new ErrorNoEncontrado('El estudiante no figura en esta clase.', { estudianteId });
     }
-    this.#registros.set(estudianteId, SesionAsistencia.#crearRegistro(estudianteId, estado, justificacion));
+    this.#registros.set(estudianteId, SesionAsistencia.#registro(estudianteId, estado, justificacion));
   }
 
-  marcarTodos(estado) {
-    this.#asegurarAbierta();
-    for (const id of this.#registros.keys()) this.marcar(id, estado);
-  }
-
-  /** Estudiantes con licencia cuya justificación es insuficiente. */
-  licenciasSinJustificar() {
+  licenciasSinMotivo() {
     return this.registros
       .filter((r) => r.estado === EstadoAsistencia.LICENCIA && r.justificacion.length < LARGO_MINIMO_JUSTIFICACION)
       .map((r) => r.estudianteId);
   }
 
-  /** Regla de negocio: no se puede guardar una licencia sin justificación. */
-  cerrar(momento = null) {
-    this.#asegurarAbierta();
-    if (this.#registros.size === 0) {
-      throw new ErrorReglaNegocio('No hay estudiantes para registrar asistencia.');
-    }
-    const pendientes = this.licenciasSinJustificar();
-    if (pendientes.length > 0) {
+  /** Regla: no se registra una licencia sin motivo. */
+  registrar(momento) {
+    if (this.#registros.size === 0) throw new ErrorValidacion('La clase no tiene estudiantes inscritos.', 'registros');
+    const pendientes = this.licenciasSinMotivo();
+    if (pendientes.length) {
       throw new ErrorValidacion(
-        `Hay ${pendientes.length} licencia(s) sin justificación (mínimo ${LARGO_MINIMO_JUSTIFICACION} caracteres).`,
+        `Hay ${pendientes.length} licencia(s) sin motivo (mínimo ${LARGO_MINIMO_JUSTIFICACION} caracteres).`,
         'justificacion',
         { estudiantes: pendientes },
       );
     }
-    this.cerrada = true;
-    this.cerradaEn = momento;
+    this.registradaEn = momento;
   }
 
-  reabrir() {
-    if (!this.cerrada) throw new ErrorReglaNegocio('La sesión ya está abierta.');
-    this.cerrada = false;
-    this.cerradaEn = null;
-  }
-
-  /**
-   * Conteos de la sesión y porcentaje de asistencia del día según la política
-   * (las licencias no penalizan; la tardanza cuenta o no según la institución).
-   */
-  resumen(idsVigentes = null, politica = PoliticaAsistencia.porDefecto()) {
-    const registros = idsVigentes ? this.registros.filter((r) => idsVigentes.has(r.estudianteId)) : this.registros;
+  conteo(idsVigentes = null) {
     const conteo = { presente: 0, tardanza: 0, ausente: 0, licencia: 0 };
-    registros.forEach((r) => { conteo[r.estado] += 1; });
-    // La conversión "N tardanzas = 1 falta" es acumulativa por estudiante, no por día.
-    const politicaDelDia = new PoliticaAsistencia({ ...politica.aPlano(), tardanzasPorFalta: 0 });
-    return { total: registros.length, ...conteo, porcentaje: politicaDelDia.calcular(conteo).porcentaje };
+    this.registros
+      .filter((r) => !idsVigentes || idsVigentes.has(r.estudianteId))
+      .forEach((r) => { conteo[r.estado] += 1; });
+    return conteo;
   }
 }

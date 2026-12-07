@@ -1,89 +1,86 @@
 import { ErrorNoEncontrado } from '../domain/errores.js';
-import { PoliticaAsistencia } from '../domain/valores/PoliticaAsistencia.js';
+import { EstadoExcepcion } from '../domain/entidades/SolicitudExcepcion.js';
 
-/** Carga un curso o lanza ErrorNoEncontrado (evita repetir el chequeo en cada caso de uso). */
-export async function obtenerCursoOFallar(cursoRepositorio, cursoId) {
-  const curso = await cursoRepositorio.obtenerPorId(cursoId);
-  if (!curso) throw new ErrorNoEncontrado(`No existe el curso "${cursoId}".`, { cursoId });
-  return curso;
+/** La universidad (esta versión trabaja con una sola institución). */
+export async function universidad(d) {
+  const [uni] = await d.instituciones.listar();
+  if (!uni) throw new ErrorNoEncontrado('No hay una universidad registrada.');
+  return uni;
 }
 
-export async function obtenerInstitucionOFallar(institucionRepositorio, institucionId) {
-  const institucion = await institucionRepositorio.obtenerPorId(institucionId);
-  if (!institucion) throw new ErrorNoEncontrado('No existe la institución seleccionada.', { institucionId });
-  return institucion;
+export async function obtenerOFallar(repo, id, mensaje) {
+  const entidad = id ? await repo.obtenerPorId(id) : null;
+  if (!entidad) throw new ErrorNoEncontrado(mensaje, { id });
+  return entidad;
 }
-
-/** Institución dueña del curso (null para cursos sin institución, p. ej. datos antiguos). */
-export async function institucionDeCurso(institucionRepositorio, curso) {
-  if (!institucionRepositorio || !curso.institucionId) return null;
-  return institucionRepositorio.obtenerPorId(curso.institucionId);
-}
-
-export const politicaDe = (institucion) => institucion?.politica ?? PoliticaAsistencia.porDefecto();
 
 const intentar = (fn) => { try { return fn(); } catch { return null; } };
 
-/** Ubica el curso dentro de la estructura académica (nombres legibles para la UI). */
-export function contextoDeCurso(curso, institucion) {
-  if (!institucion) {
-    return { programa: null, unidadAcademica: null, etapa: null, asignatura: null, aula: null, periodo: null, etiquetaCurso: 'Curso', horario: [] };
-  }
-  const programa = curso.programaId ? intentar(() => institucion.programa(curso.programaId)) : null;
-  const asignatura = curso.asignaturaId ? intentar(() => institucion.asignatura(curso.asignaturaId)) : null;
-  const aula = curso.aulaId ? intentar(() => institucion.aula(curso.aulaId)) : null;
-  const periodo = curso.periodoId ? intentar(() => institucion.periodo(curso.periodoId)) : null;
-  const nombreAula = (id) => (id ? intentar(() => institucion.aula(id))?.nombre ?? null : null);
+/** Carga un curso con todo su contexto académico. */
+export async function cargarCurso(d, cursoId) {
+  const curso = await obtenerOFallar(d.cursos, cursoId, 'No existe el curso seleccionado.');
+  const uni = await universidad(d);
+  const materia = uni.materia(curso.materiaId);
   return {
-    programa: programa?.nombre ?? null,
-    unidadAcademica: programa?.unidadAcademica ?? null,
-    etapa: programa && curso.etapa ? institucion.plantilla.nombreEtapa(curso.etapa, programa.nombre) : null,
-    asignatura: asignatura ? { id: asignatura.id, nombre: asignatura.nombre, sigla: asignatura.sigla } : null,
-    aula: aula ? { id: aula.id, nombre: aula.nombre, capacidad: aula.capacidad } : null,
-    periodo: periodo ? { ...periodo } : null,
-    etiquetaCurso: institucion.plantilla.etiquetas.curso,
-    horario: curso.horario.map((b) => ({
-      dia: b.dia, nombreDia: b.nombreDia, inicio: b.inicio, fin: b.fin, aulaId: b.aulaId, aula: nombreAula(b.aulaId),
-    })),
+    curso,
+    uni,
+    materia,
+    carrera: uni.carrera(materia.carreraId),
+    periodo: uni.periodo(curso.periodoId),
+    docente: await d.docentes.obtenerPorId(curso.docenteId),
+    aula: curso.aulaId ? intentar(() => uni.aula(curso.aulaId)) : null,
   };
 }
 
-/** DTOs: la presentación recibe objetos planos, nunca entidades del dominio. */
-export const aDtoCurso = (curso, institucion = null) => ({
-  id: curso.id,
-  nombre: curso.nombre,
-  docente: curso.docente,
-  imagen: curso.imagen,
-  totalEstudiantes: curso.totalEstudiantes,
-  cupo: curso.cupo,
-  paralelo: curso.paralelo,
-  institucionId: curso.institucionId,
-  ...contextoDeCurso(curso, institucion),
+/** Inscripciones del curso; con fecha, solo las vigentes ese día. */
+export async function inscripcionesDe(d, cursoId, fecha = null) {
+  const todas = await d.inscripciones.listar({ cursoId });
+  return todas.filter((i) => (fecha ? i.vigenteEn(fecha) : i.activa));
+}
+
+export async function excepcionesAprobadas(d, cursoId) {
+  const lista = await d.excepciones.listar({ cursoId, estado: EstadoExcepcion.APROBADA });
+  return new Set(lista.map((e) => e.estudianteId));
+}
+
+// ---------- DTOs: la presentación recibe objetos planos ----------
+
+export const dtoDocente = (doc) => (doc
+  ? { id: doc.id, nombre: doc.nombreCompleto, titulo: doc.titulo, nombres: doc.nombres, apellidos: doc.apellidos, correo: doc.correo, iniciales: doc.iniciales }
+  : { id: null, nombre: 'Sin docente', iniciales: '—' });
+
+export const dtoEstudiante = (e) => ({
+  id: e.id,
+  codigo: e.codigo,
+  nombre: e.nombreCompleto,
+  nombres: e.nombres,
+  apellidos: e.apellidos,
+  iniciales: e.iniciales,
+  carreraId: e.carreraId,
+  correo: e.correo,
+  activo: e.activo,
 });
 
-export const aDtoEstudiante = (estudiante) => ({
-  id: estudiante.id,
-  nombre: estudiante.nombre,
-  edad: estudiante.edad,
-  avatar: estudiante.avatar,
-});
+export function dtoCurso({ curso, uni, materia, carrera, periodo, docente, aula }) {
+  const nombreAula = (id) => (id ? intentar(() => uni.aula(id))?.nombre ?? null : null);
+  return {
+    id: curso.id,
+    grupo: curso.grupo,
+    sigla: materia.sigla,
+    materia: materia.nombre,
+    semestre: materia.semestre,
+    carrera: carrera.nombre,
+    carreraId: carrera.id,
+    facultad: carrera.facultad,
+    periodo: { ...periodo },
+    docente: dtoDocente(docente),
+    aula: aula ? { id: aula.id, nombre: aula.nombre, capacidad: aula.capacidad } : null,
+    cupo: curso.cupo,
+    horario: curso.horario.map((b) => ({ ...b.aPlano(), nombreDia: b.nombreDia, aula: nombreAula(b.aulaId) ?? aula?.nombre ?? null })),
+  };
+}
 
-export const aDtoInstitucion = (institucion) => ({
-  id: institucion.id,
-  nombre: institucion.nombre,
-  tipo: institucion.tipo,
-  nombreTipo: institucion.plantilla.nombreTipo,
-  etiquetas: { ...institucion.plantilla.etiquetas },
-  politica: institucion.politica.aPlano(),
-  edadMinima: institucion.plantilla.edadMinima,
-  edadMaxima: institucion.plantilla.edadMaxima,
-  requiereAsignatura: institucion.plantilla.requiereAsignatura,
-  etapasMaximas: institucion.plantilla.etapasMaximas,
-});
+export const dtoPolitica = (politica) => politica.aPlano();
 
-/** Ordena por porcentaje ascendente (los más críticos primero); sin datos al final. */
-export const porPorcentajeAscendente = (a, b) => {
-  if (a.porcentaje === null) return b.porcentaje === null ? a.nombre.localeCompare(b.nombre) : 1;
-  if (b.porcentaje === null) return -1;
-  return a.porcentaje - b.porcentaje || a.nombre.localeCompare(b.nombre);
-};
+/** Orden alfabético oficial por apellidos. */
+export const porApellidos = (a, b) => a.nombre.localeCompare(b.nombre, 'es');
