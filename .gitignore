@@ -2,6 +2,10 @@ node_modules/
 coverage/
 .DS_Store
 Thumbs.db
-.claude/skills/
+.vercel/
+.env*
 
-.vercel
+# Herramientas locales, no son parte del proyecto
+.claude/
+.agents/
+skills-lock.json

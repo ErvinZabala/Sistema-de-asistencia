@@ -35,7 +35,7 @@ Por eso la aplicación no reemplaza al Cuaderno Pedagógico ni al SIE: **los com
 4. **Regencia abre un caso de seguimiento** y anota cada contacto (llamada, citación, entrevista, visita, derivación). Lo cierra con un resultado: volvió, estaba justificado, se trasladó o abandonó.
 5. **Dirección revisa el centralizador trimestral** de cada paralelo y **cierra el trimestre**. Desde ese momento las listas ya no se pueden modificar, y el documento lleva firmas y un **código de verificación**.
 
-> Hasta la v4 el proyecto estaba pensado para universidades. Esa versión sigue en la rama [`v4-universidad`](../../tree/v4-universidad), y el análisis de ámbito está en [`docs/decision-ambito.md`](docs/decision-ambito.md).
+> Hasta la v4 el proyecto estaba pensado para universidades. Esa versión se puede ver en [el historial](https://github.com/ErvinZabala/Sistema-de-asistencia/tree/5ff095a).
 
 ## Funcionalidades por rol
 
@@ -169,7 +169,7 @@ proyecto-02/
 │       └── enrutador.js
 ├── tests/                      # node:test: dominio, aplicación, infraestructura, arquitectura
 ├── scripts/                    # Servidor local y generador de capturas (sin dependencias)
-└── docs/                       # Análisis de ámbito, propuestas y capturas
+└── docs/                       # Capturas de pantalla
 ```
 
 ---
@@ -230,8 +230,6 @@ La interfaz está pensada para usarse sin explicación, entre clase y clase y de
 - **Impresión real:** el registro mensual y el centralizador salen en A4 horizontal, con las firmas y el sello "Cerrado".
 - **Calidad:** claro por defecto con modo oscuro opcional (en el pie), manejo por teclado con las flechas al pasar lista, foco visible, `prefers-reduced-motion` respetado, `<dialog>` nativo y protección anti-XSS en las plantillas.
 
-El diseño se trabajó con las skills de diseño instaladas en el proyecto (`frontend-design`, `better-typography` y `web-design-guidelines`), además de [Impeccable](https://github.com/pbakaus/impeccable), las de [Emil Kowalski](https://github.com/emilkowalski/skills) y [Modern Web Guidance](https://developer.chrome.com/docs/modern-web-guidance).
-
 ### Capturas para el portafolio
 
 ```bash
@@ -276,7 +274,7 @@ Con `TEMA=oscuro` se generan en modo oscuro.
 | **v1 (práctica de Taller Web)** | 3 páginas HTML casi idénticas, Web Components, `localStorage` y una asistencia sin fecha que se sobrescribía cada día. |
 | **v2** | Arquitectura cebolla, sesiones por fecha, tardanza, licencias obligatorias, reportes y CSV, 96 pruebas. |
 | **v3** | Multi-institución (colegio y universidad), estructura académica, aulas, horarios con detección de choques y política configurable, 138 pruebas. |
-| **v4** | Enfoque universitario: planillas mensuales con validación de coordinación, habilitados para examen y excepciones. Está en la rama `v4-universidad`. |
+| **v4** | Enfoque universitario: planillas mensuales con validación de coordinación, habilitados para examen y excepciones. Se conserva en [el historial](https://github.com/ErvinZabala/Sistema-de-asistencia/tree/5ff095a). |
 | **v5 (actual)** | Rehecha para unidades educativas: niveles de la Ley 070, paralelos, gestión por trimestres, lista diaria con P/A/F/L, alertas, seguimiento con la familia, licencias, centralizador trimestral y cierre del trimestre. 102 pruebas. |
 
 | Antes (v1) | Ahora (v5) |
