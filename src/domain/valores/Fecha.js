@@ -10,20 +10,6 @@ export function esFechaValida(texto) {
   return fecha.getUTCFullYear() === a && fecha.getUTCMonth() === m - 1 && fecha.getUTCDate() === d;
 }
 
-/**
- * Regla de negocio: solo se registra asistencia de hoy o de días pasados.
- * `hoy` llega desde fuera (puerto Reloj) para que el dominio sea determinista.
- */
-export function validarFechaDeSesion(fecha, hoy) {
-  if (!esFechaValida(fecha)) {
-    throw new ErrorValidacion('La fecha no es válida (formato AAAA-MM-DD).', 'fecha');
-  }
-  if (fecha > hoy) {
-    throw new ErrorValidacion('No se puede registrar asistencia de una fecha futura.', 'fecha');
-  }
-  return fecha;
-}
-
 /** Suma (o resta) días a una fecha 'AAAA-MM-DD'. */
 export function sumarDias(fechaIso, dias) {
   const [a, m, d] = fechaIso.split('-').map(Number);
@@ -58,4 +44,18 @@ export function mesesEntre(desde, hasta) {
     if (m > 12) { m = 1; a += 1; }
   }
   return meses;
+}
+
+/** Día de la semana de una fecha 'AAAA-MM-DD' (1 = lunes … 7 = domingo). */
+export function diaDeSemana(fechaIso) {
+  const [a, m, d] = fechaIso.split('-').map(Number);
+  const dia = new Date(Date.UTC(a, m - 1, d)).getUTCDay();
+  return dia === 0 ? 7 : dia;
+}
+
+/** Fechas entre dos días, inclusive. */
+export function fechasEntre(desde, hasta) {
+  const fechas = [];
+  for (let f = desde; f <= hasta; f = sumarDias(f, 1)) fechas.push(f);
+  return fechas;
 }

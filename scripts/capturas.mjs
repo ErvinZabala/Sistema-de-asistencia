@@ -26,36 +26,36 @@ const dispositivos = {
 // Cada vista: ruta (hash) y acciones opcionales a ejecutar antes de capturar.
 // Se puede sobrescribir con VISTAS="nombre=ruta,nombre2=ruta2".
 const vistas = process.env.VISTAS
-  ? process.env.VISTAS.split(',').map((p) => { const [nombre, ruta] = p.split('='); return { nombre, ruta }; })
+  ? process.env.VISTAS.split(',').map((p) => { const i = p.indexOf('='); return { nombre: p.slice(0, i), ruta: p.slice(i + 1) }; })
   : [
-    { nombre: 'planillas', ruta: '#/planillas', prefs: { rol: 'coordinacion' } },
-    { nombre: 'planilla', ruta: '#/planilla/com210-sa?mes=2026-11', prefs: { rol: 'coordinacion' } },
+    { nombre: 'inicio', ruta: '#/inicio', prefs: { rol: 'maestro' } },
+    { nombre: 'hoy', ruta: '#/hoy', prefs: { rol: 'regencia' } },
     {
-      nombre: 'registro',
-      ruta: '#/clase/inf210-sa',
-      prefs: { rol: 'docente', docenteId: 'd-vargas' },
+      nombre: 'lista',
+      ruta: '#/lista',
+      prefs: { rol: 'maestro', maestroId: 'm-justiniano' },
       // Marca algunas excepciones para mostrar la interacción real.
       accion: `(async () => {
-        const filas = () => [...document.querySelectorAll('#filas tr')];
-        filas()[1]?.querySelector('[data-estado="ausente"]')?.click();
-        filas()[3]?.querySelector('[data-estado="tardanza"]')?.click();
-        filas()[5]?.querySelector('[data-estado="licencia"]')?.click();
-        const motivo = document.querySelector('#filas .motivo');
-        if (motivo) { motivo.value = 'Cita médica con certificado'; motivo.dispatchEvent(new Event('input', { bubbles: true })); motivo.blur(); }
+        const filas = () => [...document.querySelectorAll('.alumno')];
+        filas()[1]?.querySelector('[data-estado="falta"]')?.click();
+        filas()[4]?.querySelector('[data-estado="atraso"]')?.click();
+        const nota = filas()[4]?.querySelector('.nota');
+        if (nota) { nota.value = 'Llegó 08:15'; nota.dispatchEvent(new Event('input', { bubbles: true })); nota.blur(); }
         window.scrollTo(0, 0);
       })()`,
     },
-    { nombre: 'hoy', ruta: '#/hoy', prefs: { rol: 'docente', docenteId: 'd-vargas' } },
-    { nombre: 'habilitados', ruta: '#/habilitados?curso=inf110-sa', prefs: { rol: 'coordinacion' } },
-    { nombre: 'consolidado', ruta: '#/consolidado', prefs: { rol: 'coordinacion' } },
-    { nombre: 'cursos', ruta: '#/cursos', prefs: { rol: 'administracion' } },
-    { nombre: 'estudiante', ruta: '#/estudiante/s3-01', prefs: { rol: 'administracion' } },
+    { nombre: 'seguimiento', ruta: '#/seguimiento', prefs: { rol: 'regencia' } },
+    { nombre: 'caso', ruta: '#/seguimiento/seg-1', prefs: { rol: 'regencia' } },
+    { nombre: 'registro', ruta: '#/registro/pri3a', prefs: { rol: 'regencia' } },
+    { nombre: 'resumen', ruta: '#/resumen', prefs: { rol: 'direccion' } },
+    { nombre: 'centralizador', ruta: '#/centralizador?paralelo=sec6a&trimestre=2', prefs: { rol: 'direccion' } },
+    { nombre: 'estudiante', ruta: '#/estudiante/pri3a-16', prefs: { rol: 'direccion' } },
   ];
 
-const CLAVE_PREFERENCIAS = 'registro-asistencia:v4:preferencias';
+const CLAVE_PREFERENCIAS = 'asistencia-escolar:v5:preferencias';
 
-// Tema: TEMA=light (por defecto) o TEMA=dark.
-const tema = process.env.TEMA ?? 'light';
+// Tema: TEMA=claro (por defecto) o TEMA=oscuro.
+const tema = process.env.TEMA ?? 'claro';
 
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -108,16 +108,15 @@ const cdp = await conectar(ws);
 await mkdir(salida, { recursive: true });
 try {
   await cdp.enviar('Page.enable');
-  await cdp.enviar('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: tema }] });
   for (const [disp, metricas] of Object.entries(dispositivos)) {
     await cdp.enviar('Emulation.setDeviceMetricsOverride', metricas);
     for (const vista of vistas) {
-      // Elige la institución activa guardando la preferencia antes de cargar la vista.
+      // Elige el rol (y la maestra) guardando la preferencia antes de cargar la vista.
       if (vista.prefs) {
         await cdp.enviar('Page.navigate', { url: `${base}/` });
         await esperar(800);
         await cdp.enviar('Runtime.evaluate', {
-          expression: `localStorage.setItem('${CLAVE_PREFERENCIAS}', JSON.stringify(${JSON.stringify(vista.prefs)}))`,
+          expression: `localStorage.setItem('${CLAVE_PREFERENCIAS}', JSON.stringify(${JSON.stringify({ ...vista.prefs, tema })}))`,
         });
       }
       // Carga completa en cada vista (evita arrastrar estado de la anterior).

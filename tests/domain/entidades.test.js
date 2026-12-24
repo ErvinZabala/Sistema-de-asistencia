@@ -1,204 +1,251 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { Institucion } from '../../src/domain/entidades/Institucion.js';
-import { Curso } from '../../src/domain/entidades/Curso.js';
+import { ErrorNoEncontrado, ErrorReglaNegocio, ErrorValidacion } from '../../src/domain/errores.js';
+import { UnidadEducativa } from '../../src/domain/entidades/UnidadEducativa.js';
+import { Paralelo } from '../../src/domain/entidades/Paralelo.js';
+import { Maestro } from '../../src/domain/entidades/Maestro.js';
 import { Estudiante } from '../../src/domain/entidades/Estudiante.js';
-import { Docente } from '../../src/domain/entidades/Docente.js';
-import { Inscripcion } from '../../src/domain/entidades/Inscripcion.js';
-import { SesionAsistencia } from '../../src/domain/entidades/SesionAsistencia.js';
-import { Planilla, EstadoPlanilla } from '../../src/domain/entidades/Planilla.js';
-import { SolicitudExcepcion, EstadoExcepcion } from '../../src/domain/entidades/SolicitudExcepcion.js';
-import { BloqueHorario } from '../../src/domain/valores/BloqueHorario.js';
-import { ErrorReglaNegocio, ErrorValidacion } from '../../src/domain/errores.js';
-import { datosUniversidad, datosPoo } from '../dobles/index.js';
+import { ListaDiaria } from '../../src/domain/entidades/ListaDiaria.js';
+import { Licencia } from '../../src/domain/entidades/Licencia.js';
+import { Seguimiento } from '../../src/domain/entidades/Seguimiento.js';
+import { datosUnidad, unidadDePrueba } from '../dobles/index.js';
 
-const actor = 'Lic. Juan Vargas';
-const momento = '2026-11-20T15:00:00.000Z';
+const estudiante = (cambios = {}) => new Estudiante({
+  id: 'e1',
+  rude: '8090000020261234',
+  apellidos: 'Mamani Quispe',
+  nombres: 'Ana Belén',
+  fechaNacimiento: '2018-03-14',
+  paraleloId: 'pri3a',
+  ingreso: '2026-02-02',
+  tutor: { nombre: 'Rosa Quispe', parentesco: 'Madre', telefono: '71234567' },
+  ...cambios,
+});
 
-describe('Aggregate Universidad (Institucion)', () => {
-  it('ordena los periodos y encuentra el vigente', () => {
-    const u = new Institucion(datosUniversidad({
-      periodos: [
-        { id: 'p2', nombre: 'Semestre 2-2026', inicio: '2026-08-03', fin: '2026-12-12' },
-        { id: 'p1', nombre: 'Semestre 1-2026', inicio: '2026-02-02', fin: '2026-07-04' },
-      ],
-    }));
-    assert.deepEqual(u.periodos.map((p) => p.id), ['p1', 'p2']);
-    assert.equal(u.periodoVigente('2026-09-01').id, 'p2');
-    assert.equal(u.periodoVigente('2026-07-20').id, 'p1'); // vacaciones: el último que empezó
-    assert.throws(() => u.validarFechaEnPeriodo('p2', '2026-12-20'), /fuera del periodo/);
+describe('UnidadEducativa', () => {
+  it('valida el código SIE y el orden de los trimestres', () => {
+    assert.throws(() => unidadDePrueba({ codigoSie: '1234' }), ErrorValidacion);
+    const [t1, t2, t3] = datosUnidad().trimestres;
+    assert.throws(() => unidadDePrueba({ trimestres: [t1, t3, t2] }), ErrorValidacion);
+    assert.throws(() => unidadDePrueba({ trimestres: [t1, { ...t2, inicio: '2026-05-01' }] }), /después de que termina/);
+    assert.throws(() => unidadDePrueba({ trimestres: [{ ...t1, inicio: '2025-02-03' }] }), /dentro de la gestión 2026/);
   });
 
-  it('rechaza periodos superpuestos, demasiado largos o con fin antes del inicio', () => {
-    const u = new Institucion(datosUniversidad());
-    assert.throws(() => u.agregarPeriodo({ id: 'x', nombre: 'Verano', inicio: '2026-12-01', fin: '2027-01-30' }), /superpone/);
-    assert.throws(() => u.agregarPeriodo({ id: 'x', nombre: 'Anual', inicio: '2027-01-01', fin: '2027-12-01' }), /200 días/);
-    assert.throws(() => u.agregarPeriodo({ id: 'x', nombre: 'Malo', inicio: '2027-03-01', fin: '2027-02-01' }), /posterior/);
+  it('sabe qué días hay clases: lunes a viernes, en trimestre y sin feriado', () => {
+    const u = unidadDePrueba();
+    assert.ok(u.esDiaLectivo('2026-12-07'));
+    assert.ok(!u.esDiaLectivo('2026-12-05'), 'sábado');
+    assert.ok(!u.esDiaLectivo('2026-11-02'), 'Todos Santos');
+    assert.ok(!u.esDiaLectivo('2026-05-09'), 'receso entre trimestres');
+    assert.equal(u.motivoNoLectivo('2026-11-02'), 'Todos Santos');
+    assert.deepEqual(u.diasLectivos('2026-10-30', '2026-11-03'), ['2026-10-30', '2026-11-03']);
   });
 
-  it('valida siglas de materia únicas y el semestre dentro de la carrera', () => {
-    const u = new Institucion(datosUniversidad());
-    assert.equal(u.agregarMateria({ id: 'm', carreraId: 'sis', semestre: 2, sigla: ' mat-102 ', nombre: 'Cálculo II' }).sigla, 'MAT-102');
-    assert.throws(() => u.agregarMateria({ id: 'm2', carreraId: 'sis', semestre: 2, sigla: 'INF-210', nombre: 'Repetida' }), /ya está en uso/);
-    assert.throws(() => u.agregarMateria({ id: 'm3', carreraId: 'sis', semestre: 11, sigla: 'INF-999', nombre: 'Fuera' }), (e) => e.campo === 'semestre');
-    assert.throws(() => u.agregarMateria({ id: 'm4', carreraId: 'sis', semestre: 1, sigla: 'Cálculo', nombre: 'Sin sigla' }), (e) => e.campo === 'sigla');
+  it('ubica el trimestre vigente, también entre trimestres', () => {
+    const u = unidadDePrueba();
+    assert.equal(u.trimestreDe('2026-06-01').numero, 2);
+    assert.equal(u.trimestreDe('2026-05-09'), null);
+    assert.equal(u.trimestreVigente('2026-05-09').numero, 1);
+    assert.equal(u.trimestreVigente('2026-01-10').numero, 1);
+    assert.throws(() => u.trimestre(4), ErrorNoEncontrado);
   });
 
-  it('no elimina una carrera con materias y no repite aulas', () => {
-    const u = new Institucion(datosUniversidad());
-    assert.throws(() => u.eliminar('carrera', 'sis'), ErrorReglaNegocio);
-    assert.throws(() => u.agregarAula({ id: 'x', nombre: 'laboratorio 1', capacidad: 20 }), /Ya existe/);
-    assert.equal(u.eliminar('aula', 'a200').id, 'a200');
+  it('no deja marcar dos veces las mismas fechas como no lectivas', () => {
+    const u = unidadDePrueba();
+    const n = u.agregarNoLectivo({ desde: '2026-07-06', hasta: '2026-07-17', motivo: 'Descanso pedagógico' });
+    assert.equal(n.id, '2026-07-06:2026-07-17');
+    assert.throws(() => u.agregarNoLectivo({ desde: '2026-07-10', motivo: 'Otro' }), /ya están marcadas/);
+    assert.throws(() => u.agregarNoLectivo({ desde: '2026-07-20', hasta: '2026-07-19', motivo: 'Mal' }), ErrorValidacion);
+    u.quitarNoLectivo(n.id);
+    assert.ok(u.esDiaLectivo('2026-07-08'));
   });
 
-  it('actualiza el reglamento conservando lo no modificado', () => {
-    const u = new Institucion(datosUniversidad());
-    u.actualizarPolitica({ umbralExamen: 75 });
-    assert.equal(u.politica.umbralExamen, 75);
-    assert.equal(u.politica.tardanzasPorFalta, 3);
+  it('valida el día de registro: no futuro, lectivo y con trimestre abierto', () => {
+    const u = unidadDePrueba();
+    const hoy = '2026-12-07';
+    assert.doesNotThrow(() => u.validarDiaDeRegistro('2026-12-04', hoy));
+    assert.throws(() => u.validarDiaDeRegistro('2026-12-08', hoy), /futuro/);
+    assert.throws(() => u.validarDiaDeRegistro('2026-11-02', hoy), /Todos Santos/);
+    assert.throws(() => u.validarDiaDeRegistro('2026-12-06', hoy), /fin de semana/);
+    assert.throws(() => u.validarDiaDeRegistro('2026-05-09', hoy), /fuera de los trimestres/);
+    u.cerrarTrimestre(1, { actor: 'Dirección', momento: 'x', hoy });
+    assert.throws(() => u.validarDiaDeRegistro('2026-03-02', hoy), ErrorReglaNegocio);
+  });
+
+  it('cierra un trimestre solo al terminar y sin listas pendientes', () => {
+    const u = unidadDePrueba();
+    assert.throws(() => u.cerrarTrimestre(3, { actor: 'D', momento: 'x', hoy: '2026-12-07' }), /cuando terminan sus clases/);
+    assert.throws(() => u.cerrarTrimestre(2, { actor: 'D', momento: 'x', hoy: '2026-12-07', listasPendientes: 2 }), /Faltan 2 lista/);
+    u.cerrarTrimestre(2, { actor: 'D', momento: 'x', hoy: '2026-12-07' });
+    assert.equal(u.trimestre(2).cerradoPor, 'D');
+    assert.throws(() => u.cerrarTrimestre(2, { actor: 'D', momento: 'x', hoy: '2026-12-07' }), /ya está cerrado/);
+  });
+
+  it('no deja quitar un feriado de un trimestre cerrado', () => {
+    const u = unidadDePrueba({ noLectivos: [{ desde: '2026-03-23', motivo: 'Día del Mar' }] });
+    u.cerrarTrimestre(1, { actor: 'D', momento: 'x', hoy: '2026-12-07' });
+    assert.throws(() => u.quitarNoLectivo('2026-03-23:2026-03-23'), ErrorReglaNegocio);
+  });
+
+  it('actualiza las reglas de seguimiento conservando las demás', () => {
+    const u = unidadDePrueba();
+    u.actualizarReglas({ faltasSeguidas: 4 });
+    assert.deepEqual(u.reglas.aPlano(), { faltasSeguidas: 4, faltasMes: 5, atrasosMes: 6, asistenciaMinima: 85 });
+  });
+
+  it('no acepta una gestión con datos institucionales vacíos', () => {
+    assert.throws(() => new UnidadEducativa({ ...datosUnidad(), director: '' }), ErrorValidacion);
   });
 });
 
-describe('Personas: Estudiante y Docente', () => {
-  it('el estudiante necesita un código universitario y se lista "Apellidos, Nombres"', () => {
-    const e = new Estudiante({ id: 'e', codigo: 'up-25001', apellidos: 'Rivera Paz', nombres: 'Ana Lucía' });
-    assert.equal(e.codigo, 'UP-25001');
-    assert.equal(e.nombreCompleto, 'Rivera Paz, Ana Lucía');
-    assert.equal(e.nombreCorto, 'Ana Rivera');
-    assert.throws(() => new Estudiante({ id: 'e', codigo: '123', apellidos: 'A b', nombres: 'C' }), (err) => err.campo === 'codigo');
-    e.darDeBaja();
-    assert.throws(() => e.darDeBaja(), ErrorReglaNegocio);
+describe('Paralelo y Maestro', () => {
+  it('nombra el paralelo según el nivel y lo ordena inicial → secundaria', () => {
+    const ini = new Paralelo({ id: 'a', nivel: 'inicial', grado: 2, letra: 'a' });
+    const sec = new Paralelo({ id: 'b', nivel: 'secundaria', grado: 1, letra: 'B', turno: 'tarde' });
+    assert.equal(ini.nombreCompleto, '2.ª sección A de Inicial');
+    assert.equal(sec.nombre, '1.° B');
+    assert.ok(ini.orden < sec.orden);
   });
 
-  it('el docente lleva un título reconocido', () => {
-    const d = new Docente({ id: 'd', titulo: 'Ing.', nombres: 'María', apellidos: 'Suárez' });
-    assert.equal(d.nombreCompleto, 'Ing. María Suárez');
-    assert.throws(() => new Docente({ id: 'd', titulo: 'Sr.', nombres: 'X', apellidos: 'Y' }), (err) => err.campo === 'titulo');
-  });
-});
-
-describe('Aggregate Curso', () => {
-  it('ordena su horario y no admite bloques propios superpuestos', () => {
-    const c = new Curso(datosPoo());
-    assert.deepEqual(c.horario.map((b) => b.dia), [1, 3, 5]);
-    assert.throws(() => c.agregarBloque(new BloqueHorario({ dia: 1, inicio: '09:00', fin: '10:00' })), /Se superpone/);
-    assert.ok(c.tieneClaseEl(5) && !c.tieneClaseEl(2));
-    c.quitarBloque({ dia: '5', inicio: '08:00' });
-    assert.equal(c.horario.length, 2);
+  it('respeta los grados de cada nivel, las letras y los turnos', () => {
+    assert.throws(() => new Paralelo({ id: 'x', nivel: 'inicial', grado: 3, letra: 'A' }), ErrorValidacion);
+    assert.throws(() => new Paralelo({ id: 'x', nivel: 'primaria', grado: 1, letra: 'G' }), ErrorValidacion);
+    assert.throws(() => new Paralelo({ id: 'x', nivel: 'primaria', grado: 1, letra: 'A', turno: 'noche' }), ErrorValidacion);
   });
 
-  it('valida grupo y cupo', () => {
-    assert.equal(new Curso(datosPoo({ grupo: ' z1 ' })).grupo, 'Z1');
-    assert.throws(() => new Curso(datosPoo({ grupo: 'GRUPO-A' })), (e) => e.campo === 'grupo');
-    assert.throws(() => new Curso(datosPoo({ cupo: 0 })), (e) => e.campo === 'cupo');
+  it('asigna la maestra responsable de pasar lista', () => {
+    const p = new Paralelo({ id: 'a', nivel: 'primaria', grado: 3, letra: 'A' });
+    assert.throws(() => p.asignarMaestro(null), ErrorValidacion);
+    p.asignarMaestro('m1');
+    assert.equal(p.maestroId, 'm1');
+  });
+
+  it('el teléfono de la maestra es opcional', () => {
+    const m = new Maestro({ id: 'm1', nombres: 'Wilma', apellidos: 'Justiniano Rojas' });
+    assert.equal(m.telefono, null);
+    assert.equal(m.nombreCompleto, 'Wilma Justiniano Rojas');
+    assert.equal(m.iniciales, 'WJ');
   });
 });
 
-describe('Entidad Inscripcion', () => {
-  it('está vigente desde su fecha hasta el retiro (sin incluirlo)', () => {
-    const i = new Inscripcion({ id: 'i', estudianteId: 'e', cursoId: 'c', fecha: '2026-08-10' });
-    assert.ok(!i.vigenteEn('2026-08-09') && i.vigenteEn('2026-08-10'));
-    i.retirar('2026-10-01');
-    assert.ok(i.vigenteEn('2026-09-30') && !i.vigenteEn('2026-10-01'));
-    assert.throws(() => i.retirar('2026-10-02'), ErrorReglaNegocio);
+describe('Estudiante', () => {
+  it('normaliza el RUDE y exige la persona de contacto', () => {
+    assert.equal(estudiante({ rude: '80900000ab12' }).rude, '80900000AB12');
+    assert.throws(() => estudiante({ rude: '12-34' }), ErrorValidacion);
+    assert.throws(() => estudiante({ tutor: null }), ErrorValidacion);
+    assert.throws(() => estudiante({ tutor: { nombre: 'Rosa', parentesco: 'Vecina', telefono: '71234567' } }), /parentesco/);
+    assert.throws(() => estudiante({ fechaNacimiento: '2026-03-01' }), /anterior a la inscripción/);
+  });
+
+  it('figura en las listas desde su inscripción y hasta antes de su retiro', () => {
+    const e = estudiante({ ingreso: '2026-04-06' });
+    assert.ok(!e.vigenteEn('2026-04-03'));
+    assert.ok(e.vigenteEn('2026-04-06'));
+    e.retirar({ fecha: '2026-10-26', motivo: 'Traslado a otra unidad' });
+    assert.ok(e.vigenteEn('2026-10-23'));
+    assert.ok(!e.vigenteEn('2026-10-26'));
+    assert.ok(!e.activo);
+    assert.throws(() => e.retirar({ fecha: '2026-11-01', motivo: 'Otra vez' }), ErrorReglaNegocio);
+  });
+
+  it('calcula la edad a una fecha', () => {
+    const e = estudiante();
+    assert.equal(e.edadEn('2026-03-13'), 7);
+    assert.equal(e.edadEn('2026-03-14'), 8);
+    assert.equal(e.nombreCompleto, 'Mamani Quispe, Ana Belén');
   });
 });
 
-describe('Aggregate SesionAsistencia (clase)', () => {
-  it('inicia a todos como presentes y se identifica por curso, fecha e inicio', () => {
-    const s = SesionAsistencia.iniciar({ cursoId: 'poo', fecha: '2026-11-20', inicio: '08:00', tipo: 'practica' }, ['e1', 'e2']);
-    assert.equal(s.id, 'poo:2026-11-20:08:00');
-    assert.deepEqual(s.conteo(), { presente: 2, tardanza: 0, ausente: 0, licencia: 0 });
-    assert.equal(s.registrada, false);
+describe('ListaDiaria', () => {
+  it('empieza con todos presentes, salvo quienes tienen licencia', () => {
+    const l = ListaDiaria.iniciar({ paraleloId: 'p', fecha: '2026-12-07' }, ['a', 'b', 'c'], new Map([['c', 'Cita médica']]));
+    assert.equal(l.id, 'p:2026-12-07');
+    assert.deepEqual(l.conteo(), { presente: 2, atraso: 0, falta: 0, licencia: 1 });
+    assert.equal(l.registroDe('c').nota, 'Cita médica');
+    assert.ok(!l.registrada);
   });
 
-  it('no registra licencias sin motivo e indica quiénes faltan', () => {
-    const s = SesionAsistencia.iniciar({ cursoId: 'poo', fecha: '2026-11-20', inicio: '08:00' }, ['e1', 'e2']);
-    s.marcar('e2', 'licencia', 'ok');
-    assert.throws(() => s.registrar(momento), (e) => e instanceof ErrorValidacion && e.detalles.estudiantes[0] === 'e2');
-    s.marcar('e2', 'licencia', 'Cita médica');
-    s.registrar(momento);
-    assert.equal(s.registradaEn, momento);
+  it('marca excepciones y descarta la nota de los presentes', () => {
+    const l = ListaDiaria.iniciar({ paraleloId: 'p', fecha: '2026-12-07' }, ['a', 'b']);
+    l.marcar('a', 'atraso', 'Llegó 08:20');
+    l.marcar('b', 'presente', 'ignorada');
+    assert.equal(l.registroDe('a').nota, 'Llegó 08:20');
+    assert.equal(l.registroDe('b').nota, '');
+    assert.throws(() => l.marcar('z', 'falta'), ErrorNoEncontrado);
+    assert.throws(() => l.marcar('a', 'tardanza'), ErrorValidacion);
+    assert.throws(() => l.marcar('a', 'falta', 'x'.repeat(121)), /120 caracteres/);
   });
 
-  it('el motivo solo se guarda en licencias y no marca a quien no está en la clase', () => {
-    const s = SesionAsistencia.iniciar({ cursoId: 'poo', fecha: '2026-11-20', inicio: '08:00' }, ['e1']);
-    s.marcar('e1', 'ausente', 'no debería guardarse');
-    assert.equal(s.registroDe('e1').justificacion, '');
-    assert.throws(() => s.marcar('zz', 'presente'), /no figura/);
+  it('no se registra con licencias sin motivo', () => {
+    const l = ListaDiaria.iniciar({ paraleloId: 'p', fecha: '2026-12-07' }, ['a', 'b']);
+    l.marcar('b', 'licencia', '');
+    assert.throws(() => l.registrar({ actor: 'Prof. X', momento: 't' }), (e) => e.detalles.estudiantes[0] === 'b');
+    l.marcar('b', 'licencia', 'Viaje familiar');
+    assert.throws(() => l.registrar({ actor: '', momento: 't' }), /quién pasa lista/);
+    l.registrar({ actor: 'Prof. X', momento: 't' });
+    assert.ok(l.registrada);
   });
 
-  it('se sincroniza con los inscritos vigentes', () => {
-    const s = SesionAsistencia.iniciar({ cursoId: 'poo', fecha: '2026-11-20', inicio: '08:00' }, ['e1', 'e2']);
-    s.marcar('e1', 'tardanza');
-    s.sincronizar(['e1', 'e3']);
-    assert.deepEqual(s.registros.map((r) => [r.estudianteId, r.estado]), [['e1', 'tardanza'], ['e3', 'presente']]);
-    assert.deepEqual(s.conteo(new Set(['e3'])), { presente: 1, tardanza: 0, ausente: 0, licencia: 0 });
-  });
-});
-
-describe('Aggregate Planilla mensual (circuito oficial)', () => {
-  it('borrador → enviada → validada, y queda bloqueada', () => {
-    const p = new Planilla({ cursoId: 'poo', mes: '2026-11' });
-    assert.equal(p.id, 'poo:2026-11');
-    assert.equal(p.bloqueada, false);
-    p.enviar({ actor, momento });
-    assert.ok(p.bloqueada);
-    p.validar({ actor: 'Coordinación', momento });
-    assert.equal(p.estado, EstadoPlanilla.VALIDADA);
-    assert.deepEqual(p.eventos.map((e) => e.tipo), ['enviada', 'validada']);
+  it('se sincroniza con altas y retiros sin perder lo marcado', () => {
+    const l = ListaDiaria.iniciar({ paraleloId: 'p', fecha: '2026-12-07' }, ['a', 'b']);
+    l.marcar('a', 'falta');
+    l.sincronizar(['a', 'c']);
+    assert.deepEqual(l.registros.map((r) => [r.estudianteId, r.estado]), [['a', 'falta'], ['c', 'presente']]);
   });
 
-  it('no se envía con clases sin registrar', () => {
-    const p = new Planilla({ cursoId: 'poo', mes: '2026-11' });
-    assert.throws(() => p.enviar({ actor, momento, clasesSinRegistrar: 2 }), /Faltan 2 clase/);
-    assert.equal(p.estado, EstadoPlanilla.BORRADOR);
-  });
-
-  it('observar exige motivo y devuelve la planilla al docente, que puede reenviarla', () => {
-    const p = new Planilla({ cursoId: 'poo', mes: '2026-11' });
-    p.enviar({ actor, momento });
-    assert.throws(() => p.observar({ actor: 'C', momento, motivo: 'mal' }), (e) => e.campo === 'motivo');
-    p.observar({ actor: 'C', momento, motivo: 'Falta la clase del 13 de noviembre' });
-    assert.equal(p.bloqueada, false);
-    assert.equal(p.ultimoEvento.nota, 'Falta la clase del 13 de noviembre');
-    p.enviar({ actor, momento });
-    assert.equal(p.estado, EstadoPlanilla.ENVIADA);
-  });
-
-  it('respeta las transiciones permitidas', () => {
-    const p = new Planilla({ cursoId: 'poo', mes: '2026-11' });
-    assert.throws(() => p.validar({ actor, momento }), ErrorReglaNegocio);
-    assert.throws(() => p.reabrir({ actor, momento, motivo: 'Corrección de un error' }), ErrorReglaNegocio);
-    p.enviar({ actor, momento });
-    assert.throws(() => p.enviar({ actor, momento }), ErrorReglaNegocio);
-    p.validar({ actor, momento });
-    p.reabrir({ actor, momento, motivo: 'Corrección por licencia tardía' });
-    assert.equal(p.estado, EstadoPlanilla.OBSERVADA);
-    assert.throws(() => new Planilla({ cursoId: 'poo', mes: '2026-13' }), (e) => e.campo === 'mes');
+  it('una lista vacía no se registra', () => {
+    const l = new ListaDiaria({ paraleloId: 'p', fecha: '2026-12-07' });
+    assert.throws(() => l.registrar({ actor: 'X', momento: 't' }), /no tiene estudiantes/);
+    assert.throws(() => new ListaDiaria({ paraleloId: 'p', fecha: '2026-13-01' }), ErrorValidacion);
   });
 });
 
-describe('Entidad SolicitudExcepcion', () => {
-  const nueva = () => new SolicitudExcepcion({
-    id: 'x', estudianteId: 'e1', cursoId: 'poo', motivo: 'Internación por apendicitis', respaldo: 'Certificado médico', creadaEn: momento,
+describe('Licencia', () => {
+  const datos = { id: 'l1', estudianteId: 'e1', desde: '2026-12-03', hasta: '2026-12-10', motivo: 'Reposo médico', solicitante: 'Rosa Quispe (madre)' };
+
+  it('cubre sus días y dura como máximo 30', () => {
+    const l = new Licencia(datos);
+    assert.ok(l.cubre('2026-12-03') && l.cubre('2026-12-10'));
+    assert.ok(!l.cubre('2026-12-11'));
+    assert.throws(() => new Licencia({ ...datos, hasta: '2027-01-05' }), /máximo 30/);
+    assert.throws(() => new Licencia({ ...datos, hasta: '2026-12-01' }), ErrorValidacion);
+    assert.throws(() => new Licencia({ ...datos, motivo: '' }), ErrorValidacion);
   });
 
-  it('valida motivo y respaldo', () => {
-    assert.throws(() => new SolicitudExcepcion({ id: 'x', estudianteId: 'e', cursoId: 'c', motivo: 'corto', respaldo: 'Cert' }), (e) => e.campo === 'motivo');
+  it('de un solo día si no se indica el final', () => {
+    assert.equal(new Licencia({ ...datos, hasta: undefined }).hasta, '2026-12-03');
+  });
+});
+
+describe('Seguimiento', () => {
+  const nuevo = () => new Seguimiento({ id: 's1', estudianteId: 'e1', abiertoEn: '2026-11-27', motivo: 'Faltas frecuentes', abiertoPor: 'Regencia' });
+  const hoy = '2026-12-07';
+
+  it('registra contactos con la familia dentro de las fechas del caso', () => {
+    const s = nuevo();
+    assert.ok(s.abierto);
+    s.registrarAccion({ tipo: 'citacion', fecha: '2026-12-04', detalle: 'Citación para el viernes', actor: 'R' }, hoy);
+    s.registrarAccion({ tipo: 'llamada', fecha: '2026-11-27', detalle: 'No contestó, mensaje de voz', actor: 'R' }, hoy);
+    assert.deepEqual(s.acciones.map((a) => a.tipo), ['llamada', 'citacion']);
+    assert.equal(s.ultimaAccion.tipo, 'citacion');
+    assert.throws(() => s.registrarAccion({ tipo: 'llamada', fecha: '2026-11-20', detalle: 'Antes del caso', actor: 'R' }, hoy), /entre la apertura/);
+    assert.throws(() => s.registrarAccion({ tipo: 'llamada', fecha: '2026-12-08', detalle: 'Mañana', actor: 'R' }, hoy), /entre la apertura/);
+    assert.throws(() => s.registrarAccion({ tipo: 'fax', fecha: hoy, detalle: 'Tipo inválido', actor: 'R' }, hoy), ErrorValidacion);
   });
 
-  it('se aprueba una sola vez', () => {
-    const s = nueva();
-    s.aprobar({ actor: 'Coordinación', momento });
-    assert.equal(s.estado, EstadoExcepcion.APROBADA);
-    assert.throws(() => s.rechazar({ actor: 'C', momento, observacion: 'x' }), /ya fue resuelta/);
+  it('se cierra con un resultado después de al menos un contacto', () => {
+    const s = nuevo();
+    assert.throws(() => s.cerrar({ resultado: 'retorno', fecha: hoy, actor: 'R' }, hoy), /al menos un contacto/);
+    s.registrarAccion({ tipo: 'entrevista', fecha: '2026-12-01', detalle: 'Entrevista con la madre', actor: 'R' }, hoy);
+    assert.throws(() => s.cerrar({ resultado: 'perdido', fecha: hoy, actor: 'R' }, hoy), ErrorValidacion);
+    s.cerrar({ resultado: 'retorno', fecha: hoy, actor: 'R' }, hoy);
+    assert.ok(!s.abierto);
+    assert.equal(s.cierre.nota, null);
+    assert.throws(() => s.registrarAccion({ tipo: 'llamada', fecha: hoy, detalle: 'Tarde', actor: 'R' }, hoy), ErrorReglaNegocio);
+    assert.throws(() => s.cerrar({ resultado: 'retorno', fecha: hoy, actor: 'R' }, hoy), /ya está cerrado/);
   });
 
-  it('el rechazo exige una observación', () => {
-    const s = nueva();
-    assert.throws(() => s.rechazar({ actor: 'C', momento }), (e) => e.campo === 'observacion');
-    s.rechazar({ actor: 'C', momento, observacion: 'El certificado no corresponde a las fechas' });
-    assert.equal(s.resolucion.observacion, 'El certificado no corresponde a las fechas');
+  it('exige un motivo claro para abrirse', () => {
+    assert.throws(() => new Seguimiento({ id: 's', estudianteId: 'e', abiertoEn: hoy, motivo: 'x' }), ErrorValidacion);
   });
 });

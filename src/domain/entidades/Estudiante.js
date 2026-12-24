@@ -1,37 +1,62 @@
 import { ErrorReglaNegocio, ErrorValidacion } from '../errores.js';
-import { correo, iniciales, nombrePersona } from '../valores/Texto.js';
+import { esFechaValida } from '../valores/Fecha.js';
+import { iniciales, nombrePersona, telefono, texto } from '../valores/Texto.js';
 
-const PATRON_CODIGO = /^[A-Z]{2,4}-?\d{4,8}$/;
+export const PARENTESCOS = Object.freeze(['Madre', 'Padre', 'Abuela', 'Abuelo', 'Tía', 'Tío', 'Hermana', 'Hermano', 'Tutor legal']);
 
 /**
- * Entidad Estudiante: pertenece al padrón de la universidad (no a un curso).
- * Se inscribe en varios cursos a través de Inscripcion.
+ * Entidad Estudiante: inscrita en un paralelo de la gestión, identificada por su
+ * código RUDE y con una persona de contacto (madre, padre o tutor) a quien
+ * avisar cuando falta. Puede ingresar a mitad de gestión o retirarse.
  */
 export class Estudiante {
-  constructor({ id, codigo, apellidos, nombres, carreraId = null, correo: email = null, activo = true }) {
+  constructor({ id, rude, apellidos, nombres, fechaNacimiento, paraleloId, ingreso, retiro = null, tutor }) {
     if (!id) throw new ErrorValidacion('El estudiante necesita un identificador.', 'id');
-    const cod = String(codigo ?? '').trim().toUpperCase();
-    if (!PATRON_CODIGO.test(cod)) {
-      throw new ErrorValidacion('El código universitario debe tener el formato LETRAS-NÚMEROS (ej. UH-21034).', 'codigo');
-    }
+    const codigo = String(rude ?? '').trim().toUpperCase();
+    if (!/^[0-9A-Z]{8,17}$/.test(codigo)) throw new ErrorValidacion('El código RUDE tiene de 8 a 17 letras o números.', 'rude');
+    if (!esFechaValida(fechaNacimiento)) throw new ErrorValidacion('La fecha de nacimiento no es válida.', 'fechaNacimiento');
+    if (!paraleloId) throw new ErrorValidacion('Selecciona el paralelo.', 'paraleloId');
+    if (!esFechaValida(ingreso)) throw new ErrorValidacion('La fecha de inscripción no es válida.', 'ingreso');
+    if (fechaNacimiento >= ingreso) throw new ErrorValidacion('La fecha de nacimiento debe ser anterior a la inscripción.', 'fechaNacimiento');
+    if (!tutor) throw new ErrorValidacion('Registra a la persona de contacto.', 'tutorNombre');
+    if (!PARENTESCOS.includes(tutor.parentesco)) throw new ErrorValidacion('Selecciona el parentesco.', 'tutorParentesco');
     this.id = id;
-    this.codigo = cod;
+    this.rude = codigo;
     this.apellidos = nombrePersona(apellidos, 'apellidos', 'Los apellidos');
     this.nombres = nombrePersona(nombres, 'nombres', 'Los nombres');
-    this.carreraId = carreraId;
-    this.correo = correo(email);
-    this.activo = activo !== false;
+    this.fechaNacimiento = fechaNacimiento;
+    this.paraleloId = paraleloId;
+    this.ingreso = ingreso;
+    this.retiro = retiro ? Object.freeze({ ...retiro }) : null;
+    this.tutor = Object.freeze({
+      nombre: nombrePersona(tutor.nombre, 'tutorNombre', 'El nombre de la persona de contacto'),
+      parentesco: tutor.parentesco,
+      telefono: telefono(tutor.telefono, 'tutorTelefono'),
+    });
   }
 
-  /** Formato oficial de listas: "Apellidos, Nombres". */
+  /** Formato de las listas oficiales: "Apellidos, Nombres". */
   get nombreCompleto() { return `${this.apellidos}, ${this.nombres}`; }
-
-  get nombreCorto() { return `${this.nombres.split(' ')[0]} ${this.apellidos.split(' ')[0]}`; }
 
   get iniciales() { return iniciales(this.nombres, this.apellidos); }
 
-  darDeBaja() {
-    if (!this.activo) throw new ErrorReglaNegocio('El estudiante ya está dado de baja.');
-    this.activo = false;
+  get activo() { return this.retiro === null; }
+
+  /** ¿Figura en la lista de ese día? Desde su inscripción y hasta antes de su retiro. */
+  vigenteEn(fecha) {
+    return this.ingreso <= fecha && (this.retiro === null || fecha < this.retiro.fecha);
+  }
+
+  edadEn(fecha) {
+    const [an, mn, dn] = this.fechaNacimiento.split('-').map(Number);
+    const [a, m, d] = fecha.split('-').map(Number);
+    return a - an - (m < mn || (m === mn && d < dn) ? 1 : 0);
+  }
+
+  /** Retiro o traslado: deja de figurar en las listas desde esa fecha. */
+  retirar({ fecha, motivo }) {
+    if (!this.activo) throw new ErrorReglaNegocio('El estudiante ya fue retirado.');
+    if (!esFechaValida(fecha) || fecha <= this.ingreso) throw new ErrorValidacion('La fecha de retiro debe ser posterior a la inscripción.', 'fecha');
+    this.retiro = Object.freeze({ fecha, motivo: texto(motivo, 'motivo', 'El motivo del retiro', { min: 5, max: 120 }) });
   }
 }

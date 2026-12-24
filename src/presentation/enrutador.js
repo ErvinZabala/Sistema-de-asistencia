@@ -54,11 +54,6 @@ export class Enrutador {
     this.contenedor.replaceChildren(vista);
     this.contenedor.setAttribute('aria-busy', 'true');
     window.scrollTo({ top: 0 });
-    document.querySelectorAll('[data-nav]').forEach((a) => {
-      const activo = coincidencia?.r.nav === a.dataset.nav;
-      a.classList.toggle('enlace--activo', activo);
-      if (activo) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
-    });
     this.alNavegar?.(coincidencia?.r ?? null);
 
     try {
@@ -67,7 +62,7 @@ export class Enrutador {
         error.name = 'ErrorNoEncontrado';
         throw error;
       }
-      const params = Object.fromEntries((coincidencia.r.claves ?? []).map((k, i) => [k, decodeURIComponent(coincidencia.m[i + 1])]));
+      const params = Object.fromEntries((coincidencia.r.claves ?? []).map((k, i) => [k, coincidencia.m[i + 1] === undefined ? null : decodeURIComponent(coincidencia.m[i + 1])]));
       this.paginaActual = coincidencia.r.crear();
       await this.paginaActual.montar(vista, { ...params, consulta });
     } catch (error) {

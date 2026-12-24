@@ -1,7 +1,6 @@
 import { ErrorValidacion } from '../errores.js';
 
 const PATRON_NOMBRE = /^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ' .-]+$/;
-const PATRON_CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 /** Clave sin tildes ni mayúsculas para comparar nombres. */
 export const normalizar = (t) => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
@@ -24,13 +23,6 @@ export function nombrePersona(valor, campo, etiqueta) {
   return limpio;
 }
 
-export function correo(valor, campo = 'correo') {
-  const limpio = limpiar(valor).toLowerCase();
-  if (!limpio) return null;
-  if (!PATRON_CORREO.test(limpio) || limpio.length > 120) throw new ErrorValidacion('El correo no tiene un formato válido.', campo);
-  return limpio;
-}
-
 export function entero(valor, campo, etiqueta, min, max) {
   const n = typeof valor === 'string' && valor.trim() !== '' ? Number(valor) : valor;
   if (!Number.isInteger(n) || n < min || n > max) {
@@ -40,3 +32,11 @@ export function entero(valor, campo, etiqueta, min, max) {
 }
 
 export const iniciales = (nombres, apellidos) => `${limpiar(nombres)[0] ?? ''}${limpiar(apellidos)[0] ?? ''}`.toUpperCase();
+
+/** Teléfono boliviano de 8 dígitos (celular 6xxxxxxx / 7xxxxxxx o fijo con código de área). */
+export function telefono(valor, campo = 'telefono', requerido = true) {
+  const limpio = String(valor ?? '').replace(/[\s.-]/g, '');
+  if (!limpio && !requerido) return null;
+  if (!/^[2-7]\d{7}$/.test(limpio)) throw new ErrorValidacion('El teléfono debe tener 8 dígitos (ej. 71234567).', campo);
+  return limpio;
+}

@@ -1,7 +1,7 @@
 {
-  "name": "gestor-asistencias-academicas",
-  "version": "2.0.0",
-  "description": "Gestor de asistencias académicas con Arquitectura Cebolla en JavaScript puro (Web Components + ES Modules).",
+  "name": "asistencia-escolar",
+  "version": "5.0.0",
+  "description": "Registro y seguimiento de la asistencia escolar para unidades educativas de Bolivia (inicial, primaria y secundaria), con Arquitectura Cebolla en JavaScript puro.",
   "type": "module",
   "private": true,
   "author": "Ervin Enrique Zabala Soliz",

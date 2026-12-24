@@ -1,320 +1,191 @@
-import { Curso } from '../../domain/entidades/Curso.js';
-import { Docente } from '../../domain/entidades/Docente.js';
-import { Estudiante } from '../../domain/entidades/Estudiante.js';
-import { Inscripcion } from '../../domain/entidades/Inscripcion.js';
-import { EstadoExcepcion } from '../../domain/entidades/SolicitudExcepcion.js';
-import { BloqueHorario, DIAS } from '../../domain/valores/BloqueHorario.js';
-import { choquesDeEstudiante, detectarChoques } from '../../domain/servicios/DetectorChoques.js';
-import { normalizar } from '../../domain/valores/Texto.js';
+import { Estudiante, PARENTESCOS } from '../../domain/entidades/Estudiante.js';
+import { Maestro } from '../../domain/entidades/Maestro.js';
+import { Paralelo } from '../../domain/entidades/Paralelo.js';
+import { ListaDiaria } from '../../domain/entidades/ListaDiaria.js';
 import { ErrorReglaNegocio, ErrorValidacion } from '../../domain/errores.js';
-import { cargarCurso, dtoCurso, dtoDocente, dtoEstudiante, inscripcionesDe, obtenerOFallar, porApellidos, universidad } from '../comun.js';
+import { NIVELES, TURNOS, nombreGrado } from '../../domain/valores/Nivel.js';
+import { normalizar } from '../../domain/valores/Texto.js';
+import {
+  alertasActuales, cargarTodo, dtoEstudiante, dtoMaestro, dtoParalelo, dtoTrimestre, dtoUnidad, obtenerOFallar, porOrden, seguimientoAbiertoDe, unidad,
+} from '../comun.js';
 
-// ---------------------------------------------------------------- universidad
-export class ObtenerUniversidad {
+/**
+ * Caso de uso: datos de la unidad educativa para el armazón de la aplicación,
+ * con los pendientes que se muestran en el menú (listas de hoy y alertas sin atender).
+ */
+export class ObtenerUnidad {
   constructor(d) { this.d = d; }
 
   async ejecutar() {
-    const uni = await universidad(this.d);
-    const hoy = this.d.reloj.hoy();
-    const vigente = uni.periodoVigente(hoy);
+    const todo = await cargarTodo(this.d);
+    const { unidad: u, hoy } = todo;
+    const lectivo = u.esDiaLectivo(hoy);
+    const listasHoy = lectivo
+      ? todo.paralelos.filter((p) => todo.estudiantes.some((e) => e.paraleloId === p.id && e.vigenteEn(hoy))
+        && !todo.listaPorId.get(ListaDiaria.idDe(p.id, hoy))?.registrada).length
+      : 0;
+    const alertasSinAtender = todo.estudiantes.filter((e) => alertasActuales(todo, e).length && !seguimientoAbiertoDe(todo, e.id)).length;
     return {
-      id: uni.id,
-      nombre: uni.nombre,
-      sigla: uni.sigla,
-      coordinacion: uni.coordinacion,
-      politica: uni.politica.aPlano(),
+      ...dtoUnidad(u),
       hoy,
-      periodoVigente: vigente ? { ...vigente } : null,
-      periodos: uni.periodos.map((p) => ({ ...p })),
-      carreras: uni.carreras.map((c) => ({ ...c })),
-      excepcionesPendientes: (await this.d.excepciones.listar({ estado: EstadoExcepcion.PENDIENTE })).length,
-      planillasPorValidar: (await this.d.planillas.listar({ estado: 'enviada' })).length,
+      lectivo,
+      trimestreVigente: dtoTrimestre(u.trimestreVigente(hoy)),
+      pendientes: { listasHoy, alertasSinAtender },
+      paralelos: todo.paralelos.map((p) => dtoParalelo(p, todo.maestroPorId.get(p.maestroId))),
+      maestros: todo.maestros.map(dtoMaestro).sort((a, b) => a.apellidos.localeCompare(b.apellidos, 'es')),
     };
   }
 }
 
-/** Caso de uso: cambiar el reglamento de asistencia y quién firma por coordinación. */
-export class ActualizarReglamento {
-  constructor(d) { this.d = d; }
-
-  async ejecutar({ coordinacion = undefined, ...politica }) {
-    const uni = await universidad(this.d);
-    uni.actualizarPolitica(politica);
-    if (coordinacion !== undefined) uni.cambiarCoordinacion(coordinacion);
-    await this.d.instituciones.guardar(uni);
-    return { politica: uni.politica.aPlano(), coordinacion: uni.coordinacion };
-  }
-}
-
-// ------------------------------------------------------------------- padrón
-export class ListarEstudiantes {
-  constructor(d) { this.d = d; }
-
-  async ejecutar({ busqueda = '', carreraId = null } = {}) {
-    const uni = await universidad(this.d);
-    const texto = normalizar(busqueda);
-    const todos = await this.d.estudiantes.listar(carreraId ? { carreraId } : {});
-    const filas = [];
-    for (const e of todos) {
-      if (texto && !normalizar(`${e.codigo} ${e.apellidos} ${e.nombres}`).includes(texto)) continue;
-      const activas = (await this.d.inscripciones.listar({ estudianteId: e.id })).filter((i) => i.activa).length;
-      let carrera = null;
-      try { carrera = e.carreraId ? uni.carrera(e.carreraId).nombre : null; } catch { carrera = null; }
-      filas.push({ ...dtoEstudiante(e), carrera, inscripcionesActivas: activas });
-    }
-    return filas.sort(porApellidos);
-  }
-}
-
-export class RegistrarEstudiante {
-  constructor(d) { this.d = d; }
-
-  async ejecutar({ codigo, apellidos, nombres, carreraId = null, correo = null }) {
-    const uni = await universidad(this.d);
-    if (carreraId) uni.carrera(carreraId);
-    const estudiante = new Estudiante({ id: this.d.generadorId.generar(), codigo, apellidos, nombres, carreraId, correo });
-    if ((await this.d.estudiantes.listar({ codigo: estudiante.codigo })).length) {
-      throw new ErrorValidacion(`El código ${estudiante.codigo} ya pertenece a otro estudiante.`, 'codigo');
-    }
-    await this.d.estudiantes.guardar(estudiante);
-    return dtoEstudiante(estudiante);
-  }
-}
-
-// ----------------------------------------------------------------- docentes
-export class ListarDocentes {
-  constructor(d) { this.d = d; }
-
-  async ejecutar() {
-    const uni = await universidad(this.d);
-    const periodo = uni.periodoVigente(this.d.reloj.hoy());
-    const filas = [];
-    for (const doc of await this.d.docentes.listar()) {
-      const cursos = periodo ? await this.d.cursos.listar({ docenteId: doc.id, periodoId: periodo.id }) : [];
-      const siglas = cursos.map((c) => `${uni.materia(c.materiaId).sigla} ${c.grupo}`);
-      filas.push({ ...dtoDocente(doc), cursos: siglas });
-    }
-    return filas.sort((a, b) => a.apellidos.localeCompare(b.apellidos, 'es'));
-  }
-}
-
-export class RegistrarDocente {
+export class ActualizarReglas {
   constructor(d) { this.d = d; }
 
   async ejecutar(datos) {
-    const docente = new Docente({ ...datos, id: this.d.generadorId.generar() });
-    const existentes = await this.d.docentes.listar();
-    if (existentes.some((x) => normalizar(`${x.nombres} ${x.apellidos}`) === normalizar(`${docente.nombres} ${docente.apellidos}`))) {
-      throw new ErrorValidacion(`Ya existe ${docente.nombres} ${docente.apellidos} en el plantel.`, 'apellidos');
-    }
-    await this.d.docentes.guardar(docente);
-    return dtoDocente(docente);
+    const u = await unidad(this.d);
+    u.actualizarReglas(datos);
+    await this.d.unidades.guardar(u);
+    return u.reglas.aPlano();
   }
 }
 
-// ------------------------------------------------------------------- cursos
-export class ObtenerCurso {
+export class AgregarNoLectivo {
   constructor(d) { this.d = d; }
 
-  async ejecutar({ cursoId }) {
-    const ctx = await cargarCurso(this.d, cursoId);
-    const inscritos = [];
-    for (const i of await this.d.inscripciones.listar({ cursoId })) {
-      const e = await this.d.estudiantes.obtenerPorId(i.estudianteId);
-      if (e) inscritos.push({ inscripcionId: i.id, fecha: i.fecha, activa: i.activa, retiradaEn: i.retiradaEn, ...dtoEstudiante(e) });
-    }
-    return {
-      ...dtoCurso(ctx),
-      inscritos: inscritos.sort(porApellidos),
-      activos: inscritos.filter((i) => i.activa).length,
-      aulas: ctx.uni.aulas.map((a) => ({ ...a })),
-    };
+  async ejecutar({ desde, hasta, motivo }) {
+    const u = await unidad(this.d);
+    const cerrado = u.trimestres.find((t) => t.cerradoEn && desde <= t.fin && t.inicio <= (hasta || desde));
+    if (cerrado) throw new ErrorReglaNegocio('No se puede cambiar el calendario de un trimestre cerrado.');
+    const n = u.agregarNoLectivo({ desde, hasta: hasta || desde, motivo });
+    await this.d.unidades.guardar(u);
+    return n;
   }
 }
 
-export class CrearCurso {
+export class QuitarNoLectivo {
   constructor(d) { this.d = d; }
 
-  async ejecutar({ materiaId, periodoId, grupo, docenteId, aulaId = null, cupo = null }) {
-    const uni = await universidad(this.d);
-    if (!materiaId) throw new ErrorValidacion('Selecciona la materia.', 'materiaId');
-    const materia = uni.materia(materiaId);
-    if (!periodoId) throw new ErrorValidacion('Selecciona el periodo académico.', 'periodoId');
-    uni.periodo(periodoId);
-    if (!docenteId) throw new ErrorValidacion('Selecciona el docente.', 'docenteId');
-    await obtenerOFallar(this.d.docentes, docenteId, 'No existe el docente seleccionado.');
-    const aula = aulaId ? uni.aula(aulaId) : null;
-    const cupoFinal = cupo === null || cupo === '' ? (aula?.capacidad ?? 40) : Number(cupo);
-    if (aula && cupoFinal > aula.capacidad) {
-      throw new ErrorValidacion(`El cupo (${cupoFinal}) supera la capacidad de ${aula.nombre} (${aula.capacidad}).`, 'cupo');
-    }
-    const curso = new Curso({
-      id: this.d.generadorId.generar(), institucionId: uni.id, materiaId, periodoId, grupo, docenteId, aulaId: aula?.id ?? null, cupo: cupoFinal,
+  async ejecutar({ id }) {
+    const u = await unidad(this.d);
+    u.quitarNoLectivo(id);
+    await this.d.unidades.guardar(u);
+  }
+}
+
+/** Caso de uso: padrón de estudiantes (filtrable por paralelo y texto). */
+export class ListarEstudiantes {
+  constructor(d) { this.d = d; }
+
+  async ejecutar({ paraleloId = null, busqueda = '', incluirRetirados = false } = {}) {
+    const todo = await cargarTodo(this.d);
+    const q = normalizar(busqueda);
+    const filas = todo.estudiantes
+      .filter((e) => (!paraleloId || e.paraleloId === paraleloId) && (incluirRetirados || e.activo))
+      .filter((e) => !q || normalizar(`${e.rude} ${e.nombreCompleto} ${e.tutor.nombre}`).includes(q))
+      .map((e) => {
+        const p = todo.paraleloPorId.get(e.paraleloId);
+        return { ...dtoEstudiante(e), edad: e.edadEn(todo.hoy), paralelo: p ? dtoParalelo(p, todo.maestroPorId.get(p.maestroId)) : null, alertas: alertasActuales(todo, e), orden: p?.orden ?? 0 };
+      })
+      .sort((a, b) => (paraleloId ? 0 : a.orden - b.orden) || a.nombre.localeCompare(b.nombre, 'es'));
+    return { filas, total: filas.length, parentescos: PARENTESCOS };
+  }
+}
+
+/** Caso de uso: inscribir a un estudiante. Regla: el RUDE no se repite. */
+export class RegistrarEstudiante {
+  constructor(d) { this.d = d; }
+
+  async ejecutar({ rude, apellidos, nombres, fechaNacimiento, paraleloId, ingreso = null, tutorNombre, tutorParentesco, tutorTelefono }) {
+    await obtenerOFallar(this.d.paralelos, paraleloId, 'Selecciona el paralelo.');
+    const u = await unidad(this.d);
+    const fechaIngreso = ingreso || this.d.reloj.hoy();
+    if (fechaIngreso < u.inicio || fechaIngreso > u.fin) throw new ErrorValidacion(`La inscripción debe estar dentro de la gestión ${u.gestion}.`, 'ingreso');
+    const e = new Estudiante({
+      id: this.d.generadorId.generar(), rude, apellidos, nombres, fechaNacimiento, paraleloId, ingreso: fechaIngreso,
+      tutor: { nombre: tutorNombre, parentesco: tutorParentesco, telefono: tutorTelefono },
     });
-    const repetido = (await this.d.cursos.listar({ materiaId, periodoId })).some((c) => c.grupo === curso.grupo);
-    if (repetido) throw new ErrorValidacion(`Ya existe ${materia.sigla} grupo ${curso.grupo} en ese periodo.`, 'grupo');
-    await this.d.cursos.guardar(curso);
-    return dtoCurso(await cargarCurso(this.d, curso.id));
+    if ((await this.d.estudiantes.listar({ rude: e.rude })).length) throw new ErrorValidacion(`El RUDE ${e.rude} ya está registrado.`, 'rude');
+    await this.d.estudiantes.guardar(e);
+    return dtoEstudiante(e);
   }
 }
 
-/** Caso de uso: agregar un bloque al horario sin choques de aula, docente ni estudiantes. */
-export class AgregarBloqueHorario {
+export class RetirarEstudiante {
   constructor(d) { this.d = d; }
 
-  async ejecutar({ cursoId, dia, inicio, fin, aulaId = null, tipo = 'teoria' }) {
-    const { curso, uni } = await cargarCurso(this.d, cursoId);
-    const aulaFinal = aulaId || curso.aulaId || null;
-    const aula = aulaFinal ? uni.aula(aulaFinal) : null;
-    const activos = await inscripcionesDe(this.d, cursoId);
-    if (aula && activos.length > aula.capacidad) {
-      throw new ErrorReglaNegocio(`${aula.nombre} tiene capacidad para ${aula.capacidad} y el curso tiene ${activos.length} inscritos.`);
-    }
-    const bloque = new BloqueHorario({ dia, inicio, fin, aulaId: aulaFinal, tipo });
-    const delPeriodo = await this.d.cursos.listar({ periodoId: curso.periodoId });
-    const choques = detectarChoques(bloque, { cursoId, docenteId: curso.docenteId }, delPeriodo);
-    if (choques.length) {
-      const c = choques[0];
-      const otro = delPeriodo.find((x) => x.id === c.cursoId);
-      const nombre = `${uni.materia(otro.materiaId).sigla} ${otro.grupo}`;
-      const franja = `${DIAS[c.bloque.dia]} ${c.bloque.inicio}–${c.bloque.fin}`;
-      throw new ErrorReglaNegocio(c.tipo === 'aula'
-        ? `${aula?.nombre ?? 'El aula'} ya está ocupada el ${franja} por ${nombre}.`
-        : `El docente ya dicta ${nombre} el ${franja}.`, { choques });
-    }
-    // Estudiantes ya inscritos que quedarían con un cruce de horario.
-    const prueba = new Curso({ ...cursoPlano(curso), horario: [...curso.horario, bloque] });
-    let afectados = 0;
-    for (const insc of activos) {
-      const suyos = await cursosActivosDe(this.d, insc.estudianteId, curso.periodoId);
-      if (choquesDeEstudiante(prueba, suyos).length) afectados += 1;
-    }
-    if (afectados) throw new ErrorReglaNegocio(`${afectados} estudiante(s) inscrito(s) tendrían un cruce de horario con otra materia.`);
-    curso.agregarBloque(bloque);
-    await this.d.cursos.guardar(curso);
-    return dtoCurso(await cargarCurso(this.d, cursoId)).horario;
+  async ejecutar({ id, fecha, motivo }) {
+    const e = await obtenerOFallar(this.d.estudiantes, id, 'No existe el estudiante.');
+    if (fecha > this.d.reloj.hoy()) throw new ErrorValidacion('La fecha de retiro no puede ser futura.', 'fecha');
+    e.retirar({ fecha, motivo });
+    await this.d.estudiantes.guardar(e);
+    return dtoEstudiante(e);
   }
 }
 
-export class QuitarBloqueHorario {
-  constructor(d) { this.d = d; }
-
-  async ejecutar({ cursoId, dia, inicio }) {
-    const { curso } = await cargarCurso(this.d, cursoId);
-    curso.quitarBloque({ dia, inicio });
-    await this.d.cursos.guardar(curso);
-    return dtoCurso(await cargarCurso(this.d, cursoId)).horario;
-  }
-}
-
-const cursoPlano = (c) => ({
-  id: c.id, institucionId: c.institucionId, materiaId: c.materiaId, periodoId: c.periodoId,
-  grupo: c.grupo, docenteId: c.docenteId, aulaId: c.aulaId, cupo: c.cupo,
-});
-
-async function cursosActivosDe(d, estudianteId, periodoId) {
-  const cursos = [];
-  for (const i of await d.inscripciones.listar({ estudianteId })) {
-    if (!i.activa) continue;
-    const c = await d.cursos.obtenerPorId(i.cursoId);
-    if (c && c.periodoId === periodoId) cursos.push(c);
-  }
-  return cursos;
-}
-
-// ------------------------------------------------------------- inscripciones
-/** Caso de uso: inscribir a un estudiante. Reglas: activo, sin duplicar, con cupo y sin cruce de horario. */
-export class InscribirEstudiante {
-  constructor(d) { this.d = d; }
-
-  async ejecutar({ cursoId, estudianteId }) {
-    const { curso, uni } = await cargarCurso(this.d, cursoId);
-    const estudiante = await obtenerOFallar(this.d.estudiantes, estudianteId, 'No existe el estudiante seleccionado.');
-    if (!estudiante.activo) throw new ErrorReglaNegocio('El estudiante está dado de baja.');
-    const activos = await inscripcionesDe(this.d, cursoId);
-    if (activos.some((i) => i.estudianteId === estudianteId)) throw new ErrorReglaNegocio(`${estudiante.nombreCompleto} ya está inscrito en este curso.`);
-    if (activos.length >= curso.cupo) throw new ErrorReglaNegocio(`El curso alcanzó su cupo de ${curso.cupo} estudiantes.`);
-    const suyos = await cursosActivosDe(this.d, estudianteId, curso.periodoId);
-    const mismaMateria = suyos.find((c) => c.materiaId === curso.materiaId);
-    if (mismaMateria) throw new ErrorReglaNegocio(`Ya cursa ${uni.materia(curso.materiaId).sigla} en el grupo ${mismaMateria.grupo}.`);
-    const [choque] = choquesDeEstudiante(curso, suyos);
-    if (choque) {
-      const otro = suyos.find((c) => c.id === choque.cursoId);
-      throw new ErrorReglaNegocio(`Cruce de horario con ${uni.materia(otro.materiaId).sigla} ${otro.grupo} (${DIAS[choque.bloque.dia]} ${choque.bloque.inicio}–${choque.bloque.fin}).`);
-    }
-    const inscripcion = new Inscripcion({ id: this.d.generadorId.generar(), estudianteId, cursoId, fecha: this.d.reloj.hoy() });
-    await this.d.inscripciones.guardar(inscripcion);
-    return { id: inscripcion.id, estudiante: dtoEstudiante(estudiante) };
-  }
-}
-
-export class RetirarInscripcion {
-  constructor(d) { this.d = d; }
-
-  async ejecutar({ inscripcionId }) {
-    const inscripcion = await obtenerOFallar(this.d.inscripciones, inscripcionId, 'No existe la inscripción.');
-    inscripcion.retirar(this.d.reloj.hoy());
-    await this.d.inscripciones.guardar(inscripcion);
-    return { id: inscripcion.id, retiradaEn: inscripcion.retiradaEn };
-  }
-}
-
-// ---------------------------------------------------------------- estructura
-const TIPOS = { carrera: 'agregarCarrera', materia: 'agregarMateria', periodo: 'agregarPeriodo', aula: 'agregarAula' };
-
-export class ObtenerEstructura {
+/** Caso de uso: plantel de maestras y maestros con los paralelos a su cargo. */
+export class ListarMaestros {
   constructor(d) { this.d = d; }
 
   async ejecutar() {
-    const uni = await universidad(this.d);
-    const cursos = await this.d.cursos.listar();
-    const estudiantes = await this.d.estudiantes.listar();
-    const contar = (fn) => cursos.filter(fn).length;
-    const vigente = uni.periodoVigente(this.d.reloj.hoy());
+    const [maestros, paralelos] = await Promise.all([this.d.maestros.listar(), this.d.paralelos.listar()]);
+    return maestros
+      .map((m) => ({ ...dtoMaestro(m), paralelos: paralelos.filter((p) => p.maestroId === m.id).sort(porOrden).map((p) => dtoParalelo(p)) }))
+      .sort((a, b) => a.apellidos.localeCompare(b.apellidos, 'es'));
+  }
+}
+
+export class RegistrarMaestro {
+  constructor(d) { this.d = d; }
+
+  async ejecutar({ nombres, apellidos, especialidad, telefono }) {
+    const m = new Maestro({ id: this.d.generadorId.generar(), nombres, apellidos, especialidad, telefono });
+    const repetido = (await this.d.maestros.listar()).some((x) => normalizar(x.nombreCompleto) === normalizar(m.nombreCompleto));
+    if (repetido) throw new ErrorValidacion(`${m.nombreCompleto} ya está registrado.`, 'nombres');
+    await this.d.maestros.guardar(m);
+    return dtoMaestro(m);
+  }
+}
+
+/** Caso de uso: paralelos de la gestión con su matrícula. */
+export class ListarParalelos {
+  constructor(d) { this.d = d; }
+
+  async ejecutar() {
+    const [paralelos, maestros, estudiantes] = await Promise.all([this.d.paralelos.listar(), this.d.maestros.listar(), this.d.estudiantes.listar()]);
     return {
-      carreras: uni.carreras.map((c) => ({
-        ...c,
-        materias: uni.materias.filter((m) => m.carreraId === c.id).length,
-        estudiantes: estudiantes.filter((e) => e.carreraId === c.id).length,
+      paralelos: paralelos.sort(porOrden).map((p) => ({
+        ...dtoParalelo(p, maestros.find((m) => m.id === p.maestroId)),
+        inscritos: estudiantes.filter((e) => e.paraleloId === p.id && e.activo).length,
+        retirados: estudiantes.filter((e) => e.paraleloId === p.id && !e.activo).length,
       })),
-      materias: uni.materias.map((m) => ({ ...m, carrera: uni.carrera(m.carreraId).nombre, cursos: contar((c) => c.materiaId === m.id) })),
-      periodos: uni.periodos.map((p) => ({ ...p, vigente: p.id === vigente?.id, cursos: contar((c) => c.periodoId === p.id) })),
-      aulas: uni.aulas.map((a) => ({ ...a, cursos: contar((c) => c.usaAula(a.id)) })),
+      niveles: Object.values(NIVELES).map((n) => ({ clave: n.clave, nombre: n.corto, grados: Array.from({ length: n.grados }, (_, i) => ({ valor: i + 1, nombre: nombreGrado(n.clave, i + 1) })) })),
+      turnos: TURNOS,
     };
   }
 }
 
-export class AgregarElementoEstructura {
+/** Caso de uso: abrir un paralelo. Regla: no se repite nivel, grado y letra. */
+export class CrearParalelo {
   constructor(d) { this.d = d; }
 
-  async ejecutar({ tipo, datos }) {
-    if (!TIPOS[tipo]) throw new ErrorValidacion(`Tipo de elemento desconocido: ${tipo}.`, 'tipo');
-    const uni = await universidad(this.d);
-    if (tipo === 'materia' && !datos.carreraId) throw new ErrorValidacion('Selecciona la carrera.', 'carreraId');
-    const elemento = uni[TIPOS[tipo]]({ ...datos, id: this.d.generadorId.generar() });
-    await this.d.instituciones.guardar(uni);
-    return { ...elemento };
+  async ejecutar({ nivel, grado, letra, turno, maestroId = null, aula = null }) {
+    const p = new Paralelo({ id: this.d.generadorId.generar(), nivel, grado, letra, turno, maestroId, aula });
+    if (maestroId) await obtenerOFallar(this.d.maestros, maestroId, 'No existe esa maestra o maestro.');
+    if ((await this.d.paralelos.listar()).some((x) => x.nivel === p.nivel && x.grado === p.grado && x.letra === p.letra)) {
+      throw new ErrorValidacion(`Ya existe ${p.nombreCompleto}.`, 'letra');
+    }
+    await this.d.paralelos.guardar(p);
+    return dtoParalelo(p);
   }
 }
 
-export class EliminarElementoEstructura {
+export class AsignarMaestro {
   constructor(d) { this.d = d; }
 
-  async ejecutar({ tipo, id }) {
-    const uni = await universidad(this.d);
-    const cursos = await this.d.cursos.listar();
-    const usados = {
-      materia: () => cursos.filter((c) => c.materiaId === id).length,
-      periodo: () => cursos.filter((c) => c.periodoId === id).length,
-      aula: () => cursos.filter((c) => c.usaAula(id)).length,
-      carrera: () => 0,
-    }[tipo]?.() ?? 0;
-    if (usados) throw new ErrorReglaNegocio(`No se puede eliminar: lo usan ${usados} curso(s).`);
-    if (tipo === 'carrera' && (await this.d.estudiantes.listar({ carreraId: id })).length) {
-      throw new ErrorReglaNegocio('No se puede eliminar: hay estudiantes registrados en la carrera.');
-    }
-    const eliminado = uni.eliminar(tipo, id);
-    await this.d.instituciones.guardar(uni);
-    return { ...eliminado };
+  async ejecutar({ paraleloId, maestroId }) {
+    const p = await obtenerOFallar(this.d.paralelos, paraleloId, 'No existe el paralelo.');
+    const m = await obtenerOFallar(this.d.maestros, maestroId, 'No existe esa maestra o maestro.');
+    p.asignarMaestro(m.id);
+    await this.d.paralelos.guardar(p);
+    return dtoParalelo(p, m);
   }
 }

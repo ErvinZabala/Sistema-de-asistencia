@@ -1,15 +1,15 @@
 import {
-  InstitucionRepositorio, EstudianteRepositorio, DocenteRepositorio, CursoRepositorio,
-  InscripcionRepositorio, SesionRepositorio, PlanillaRepositorio, ExcepcionRepositorio,
+  UnidadRepositorio, ParaleloRepositorio, MaestroRepositorio, EstudianteRepositorio,
+  ListaRepositorio, LicenciaRepositorio, SeguimientoRepositorio,
 } from '../../domain/repositorios/index.js';
-import { Institucion } from '../../domain/entidades/Institucion.js';
+import { UnidadEducativa } from '../../domain/entidades/UnidadEducativa.js';
+import { Paralelo } from '../../domain/entidades/Paralelo.js';
+import { Maestro } from '../../domain/entidades/Maestro.js';
 import { Estudiante } from '../../domain/entidades/Estudiante.js';
-import { Docente } from '../../domain/entidades/Docente.js';
-import { Curso } from '../../domain/entidades/Curso.js';
-import { Inscripcion } from '../../domain/entidades/Inscripcion.js';
-import { SesionAsistencia } from '../../domain/entidades/SesionAsistencia.js';
-import { Planilla } from '../../domain/entidades/Planilla.js';
-import { SolicitudExcepcion } from '../../domain/entidades/SolicitudExcepcion.js';
+import { ListaDiaria } from '../../domain/entidades/ListaDiaria.js';
+import { Licencia } from '../../domain/entidades/Licencia.js';
+import { Seguimiento } from '../../domain/entidades/Seguimiento.js';
+import { LETRA } from '../../domain/valores/EstadoAsistencia.js';
 
 /**
  * Colección de registros planos guardada bajo una clave de Web Storage.
@@ -45,6 +45,10 @@ class Coleccion {
     this.#reemplazar({ ...this.todos(), [id]: registro });
   }
 
+  ponerVarios(pares) {
+    this.#reemplazar({ ...this.todos(), ...Object.fromEntries(pares) });
+  }
+
   quitar(id) {
     const { [id]: _quitado, ...resto } = this.todos();
     this.#reemplazar(resto);
@@ -74,67 +78,81 @@ function crearRepositorio(Base, { clave, aEntidad, aRegistro }) {
       this.coleccion.poner(entidad.id, aRegistro(entidad));
     }
 
+    /** Escritura en lote (la usa el sembrador de la demo). */
+    async guardarVarios(entidades) {
+      this.coleccion.ponerVarios(entidades.map((e) => [e.id, aRegistro(e)]));
+    }
+
     async eliminar(id) {
       this.coleccion.quitar(id);
     }
   };
 }
 
-const copia = (o) => ({ ...o });
-
-export const RepositorioInstituciones = crearRepositorio(InstitucionRepositorio, {
-  clave: 'instituciones',
-  aEntidad: (r) => new Institucion(r),
-  aRegistro: (i) => ({
-    id: i.id, nombre: i.nombre, sigla: i.sigla, coordinacion: i.coordinacion, politica: i.politica.aPlano(),
-    carreras: i.carreras.map(copia), materias: i.materias.map(copia), periodos: i.periodos.map(copia), aulas: i.aulas.map(copia),
+export const RepositorioUnidades = crearRepositorio(UnidadRepositorio, {
+  clave: 'unidades',
+  aEntidad: (r) => new UnidadEducativa(r),
+  aRegistro: (u) => ({
+    id: u.id, nombre: u.nombre, codigoSie: u.codigoSie, distrito: u.distrito, director: u.director, regente: u.regente,
+    gestion: u.gestion, trimestres: u.trimestres, noLectivos: u.noLectivos.map(({ desde, hasta, motivo }) => ({ desde, hasta, motivo })),
+    reglas: u.reglas.aPlano(),
   }),
+});
+
+export const RepositorioParalelos = crearRepositorio(ParaleloRepositorio, {
+  clave: 'paralelos',
+  aEntidad: (r) => new Paralelo(r),
+  aRegistro: (p) => ({ id: p.id, nivel: p.nivel, grado: p.grado, letra: p.letra, turno: p.turno, maestroId: p.maestroId, aula: p.aula }),
+});
+
+export const RepositorioMaestros = crearRepositorio(MaestroRepositorio, {
+  clave: 'maestros',
+  aEntidad: (r) => new Maestro(r),
+  aRegistro: (m) => ({ id: m.id, nombres: m.nombres, apellidos: m.apellidos, especialidad: m.especialidad, telefono: m.telefono }),
 });
 
 export const RepositorioEstudiantes = crearRepositorio(EstudianteRepositorio, {
   clave: 'estudiantes',
   aEntidad: (r) => new Estudiante(r),
-  aRegistro: (e) => ({ id: e.id, codigo: e.codigo, apellidos: e.apellidos, nombres: e.nombres, carreraId: e.carreraId, correo: e.correo, activo: e.activo }),
-});
-
-export const RepositorioDocentes = crearRepositorio(DocenteRepositorio, {
-  clave: 'docentes',
-  aEntidad: (r) => new Docente(r),
-  aRegistro: (d) => ({ id: d.id, titulo: d.titulo, nombres: d.nombres, apellidos: d.apellidos, correo: d.correo }),
-});
-
-export const RepositorioCursos = crearRepositorio(CursoRepositorio, {
-  clave: 'cursos',
-  aEntidad: (r) => new Curso(r),
-  aRegistro: (c) => ({
-    id: c.id, institucionId: c.institucionId, materiaId: c.materiaId, periodoId: c.periodoId, grupo: c.grupo,
-    docenteId: c.docenteId, aulaId: c.aulaId, cupo: c.cupo, horario: c.horario.map((b) => b.aPlano()),
+  aRegistro: (e) => ({
+    id: e.id, rude: e.rude, apellidos: e.apellidos, nombres: e.nombres, fechaNacimiento: e.fechaNacimiento,
+    paraleloId: e.paraleloId, ingreso: e.ingreso, retiro: e.retiro, tutor: e.tutor,
   }),
 });
 
-export const RepositorioInscripciones = crearRepositorio(InscripcionRepositorio, {
-  clave: 'inscripciones',
-  aEntidad: (r) => new Inscripcion(r),
-  aRegistro: (i) => ({ id: i.id, estudianteId: i.estudianteId, cursoId: i.cursoId, fecha: i.fecha, retiradaEn: i.retiradaEn }),
+const DE_LETRA = Object.fromEntries(Object.entries(LETRA).map(([estado, letra]) => [letra, estado]));
+
+/**
+ * Las listas son el grueso de los datos (una por paralelo y día): se guardan
+ * compactas, con una letra por estudiante y solo las notas que existen.
+ */
+export const RepositorioListas = crearRepositorio(ListaRepositorio, {
+  clave: 'listas',
+  aEntidad: (r) => new ListaDiaria({
+    ...r,
+    registros: r.ids.map((estudianteId, i) => ({ estudianteId, estado: DE_LETRA[r.marcas[i]], nota: r.notas?.[estudianteId] ?? '' })),
+  }),
+  aRegistro: (l) => {
+    const registros = l.registros;
+    const notas = Object.fromEntries(registros.filter((x) => x.nota).map((x) => [x.estudianteId, x.nota]));
+    return {
+      id: l.id, paraleloId: l.paraleloId, fecha: l.fecha, registradaPor: l.registradaPor, registradaEn: l.registradaEn,
+      ids: registros.map((x) => x.estudianteId), marcas: registros.map((x) => LETRA[x.estado]).join(''), ...(Object.keys(notas).length ? { notas } : {}),
+    };
+  },
 });
 
-export const RepositorioSesiones = crearRepositorio(SesionRepositorio, {
-  clave: 'sesiones',
-  aEntidad: (r) => new SesionAsistencia(r),
-  aRegistro: (s) => ({ id: s.id, cursoId: s.cursoId, fecha: s.fecha, inicio: s.inicio, tipo: s.tipo, registradaEn: s.registradaEn, registros: s.registros }),
+export const RepositorioLicencias = crearRepositorio(LicenciaRepositorio, {
+  clave: 'licencias',
+  aEntidad: (r) => new Licencia(r),
+  aRegistro: (l) => ({ ...l }),
 });
 
-export const RepositorioPlanillas = crearRepositorio(PlanillaRepositorio, {
-  clave: 'planillas',
-  aEntidad: (r) => new Planilla(r),
-  aRegistro: (p) => ({ id: p.id, cursoId: p.cursoId, mes: p.mes, estado: p.estado, eventos: p.eventos }),
-});
-
-export const RepositorioExcepciones = crearRepositorio(ExcepcionRepositorio, {
-  clave: 'excepciones',
-  aEntidad: (r) => new SolicitudExcepcion(r),
+export const RepositorioSeguimientos = crearRepositorio(SeguimientoRepositorio, {
+  clave: 'seguimientos',
+  aEntidad: (r) => new Seguimiento(r),
   aRegistro: (s) => ({
-    id: s.id, estudianteId: s.estudianteId, cursoId: s.cursoId, motivo: s.motivo, respaldo: s.respaldo,
-    creadaEn: s.creadaEn, estado: s.estado, resolucion: s.resolucion,
+    id: s.id, estudianteId: s.estudianteId, abiertoEn: s.abiertoEn, motivo: s.motivo, abiertoPor: s.abiertoPor,
+    acciones: s.acciones, cierre: s.cierre, abierto: s.abierto,
   }),
 });

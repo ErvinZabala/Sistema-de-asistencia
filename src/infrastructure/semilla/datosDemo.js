@@ -1,95 +1,71 @@
 /**
- * Datos de demostración: una universidad FICTICIA. Nombres de personas
- * generados combinando listas comunes; cualquier coincidencia es casual.
- * Las fechas del periodo se calculan relativas a "hoy" en el sembrador.
+ * Datos de demostración: una unidad educativa FICTICIA de Santa Cruz.
+ * Los nombres se generan combinando listas comunes y los teléfonos son
+ * inventados; cualquier coincidencia es casual.
+ * Las fechas de la gestión se calculan a partir del año de "hoy" en el sembrador.
  */
-const L = 1; const MA = 2; const MI = 3; const J = 4; const V = 5;
-const b = (dia, inicio, fin, aulaId, tipo = 'teoria') => ({ dia, inicio, fin, aulaId, tipo });
-
-export const UNIVERSIDAD = {
-  id: 'uh',
-  nombre: 'Universidad Horizonte (demo)',
-  sigla: 'UH',
-  coordinacion: 'Lic. Ana Pérez Salvatierra',
-  politica: { umbralExamen: 80, umbralExcepcion: 70, umbralPractica: null, tardanzaCuentaComoAsistencia: true, tardanzasPorFalta: 3 },
-  carreras: [
-    { id: 'sis', nombre: 'Ingeniería de Sistemas', facultad: 'Facultad de Ciencias y Tecnología', semestres: 10 },
-    { id: 'com', nombre: 'Ingeniería Comercial', facultad: 'Facultad de Ciencias Económicas', semestres: 9 },
-  ],
-  materias: [
-    { id: 'inf110', carreraId: 'sis', semestre: 1, sigla: 'INF-110', nombre: 'Introducción a la Programación' },
-    { id: 'mat101', carreraId: 'sis', semestre: 1, sigla: 'MAT-101', nombre: 'Cálculo I' },
-    { id: 'inf120', carreraId: 'sis', semestre: 2, sigla: 'INF-120', nombre: 'Programación I' },
-    { id: 'inf210', carreraId: 'sis', semestre: 3, sigla: 'INF-210', nombre: 'Programación Orientada a Objetos' },
-    { id: 'inf220', carreraId: 'sis', semestre: 3, sigla: 'INF-220', nombre: 'Estructuras de Datos' },
-    { id: 'inf225', carreraId: 'sis', semestre: 4, sigla: 'INF-225', nombre: 'Taller Web' },
-    { id: 'inf310', carreraId: 'sis', semestre: 5, sigla: 'INF-310', nombre: 'Base de Datos I' },
-    { id: 'inf320', carreraId: 'sis', semestre: 5, sigla: 'INF-320', nombre: 'Ingeniería de Software' },
-    { id: 'com101', carreraId: 'com', semestre: 1, sigla: 'COM-101', nombre: 'Introducción a la Administración' },
-    { id: 'com210', carreraId: 'com', semestre: 2, sigla: 'COM-210', nombre: 'Contabilidad General' },
-    { id: 'com220', carreraId: 'com', semestre: 3, sigla: 'COM-220', nombre: 'Marketing' },
-  ],
-  aulas: [
-    { id: 'lab3', nombre: 'Laboratorio 3', capacidad: 30, ubicacion: 'Bloque C, planta baja' },
-    { id: 'lab4', nombre: 'Laboratorio 4', capacidad: 30, ubicacion: 'Bloque C, planta baja' },
-    { id: 'a236', nombre: 'Aula 236', capacidad: 45, ubicacion: 'Bloque B, piso 2' },
-    { id: 'a205', nombre: 'Aula 205', capacidad: 40, ubicacion: 'Bloque B, piso 2' },
-    { id: 'a110', nombre: 'Aula 110', capacidad: 60, ubicacion: 'Bloque A, piso 1' },
-  ],
+export const UNIDAD = {
+  id: 'ue',
+  nombre: 'Unidad Educativa Villa Esperanza (demo)',
+  codigoSie: '80900000',
+  distrito: 'Distrito Educativo Santa Cruz 3',
+  director: 'Lic. Gladys Rocha Paz',
+  regente: 'Prof. Marcelo Antelo Suárez',
+  reglas: { faltasSeguidas: 3, faltasMes: 5, atrasosMes: 6, asistenciaMinima: 85 },
 };
 
-export const DOCENTES = [
-  { id: 'd-vargas', titulo: 'Lic.', nombres: 'Juan Carlos', apellidos: 'Vargas Rocha', correo: 'jvargas@horizonte.example' },
-  { id: 'd-suarez', titulo: 'Ing.', nombres: 'María Fernanda', apellidos: 'Suárez Antelo', correo: 'msuarez@horizonte.example' },
-  { id: 'd-rojas', titulo: 'Lic.', nombres: 'Carlos', apellidos: 'Rojas Méndez', correo: 'crojas@horizonte.example' },
-  { id: 'd-gutierrez', titulo: 'MSc.', nombres: 'Patricia', apellidos: 'Gutiérrez Lino', correo: 'pgutierrez@horizonte.example' },
-  { id: 'd-saucedo', titulo: 'Ing.', nombres: 'Roberto', apellidos: 'Saucedo Paz', correo: 'rsaucedo@horizonte.example' },
-  { id: 'd-justiniano', titulo: 'Lic.', nombres: 'Elena', apellidos: 'Justiniano Cuéllar', correo: 'ejustiniano@horizonte.example' },
+export const MAESTROS = [
+  { id: 'm-flores', nombres: 'Carmen Rosa', apellidos: 'Flores Vaca', especialidad: 'Maestra de inicial', telefono: '70010021' },
+  { id: 'm-mamani', nombres: 'Lidia', apellidos: 'Mamani Choque', especialidad: 'Maestra de primaria', telefono: '70010022' },
+  { id: 'm-justiniano', nombres: 'Wilma', apellidos: 'Justiniano Rojas', especialidad: 'Maestra de primaria', telefono: '70010023' },
+  { id: 'm-gutierrez', nombres: 'Ramiro', apellidos: 'Gutiérrez Peña', especialidad: 'Maestro de primaria', telefono: '70010024' },
+  { id: 'm-quispe', nombres: 'Fernando', apellidos: 'Quispe Arteaga', especialidad: 'Matemática', telefono: '70010025' },
+  { id: 'm-roca', nombres: 'Silvia', apellidos: 'Roca Aguilera', especialidad: 'Comunicación y Lenguajes', telefono: '70010026' },
+  { id: 'm-vargas', nombres: 'Hugo', apellidos: 'Vargas Montaño', especialidad: 'Ciencias Sociales', telefono: '70010027' },
+  { id: 'm-cuellar', nombres: 'Patricia', apellidos: 'Cuéllar Soliz', especialidad: 'Educación Física y Deportes', telefono: '70010028' },
 ];
 
-/** Cursos del periodo vigente. `cohorte` indica qué grupo de estudiantes se inscribe. */
-export const CURSOS = [
-  { id: 'inf210-sa', materiaId: 'inf210', grupo: 'SA', docenteId: 'd-vargas', aulaId: 'lab3', cupo: 30, cohortes: ['s3'],
-    horario: [b(L, '08:00', '09:30', 'lab3'), b(MI, '08:00', '09:30', 'lab3'), b(V, '08:00', '09:30', 'lab3', 'practica')] },
-  { id: 'inf220-sa', materiaId: 'inf220', grupo: 'SA', docenteId: 'd-gutierrez', aulaId: 'a205', cupo: 40, cohortes: ['s3'],
-    horario: [b(MA, '08:00', '09:30', 'a205'), b(J, '08:00', '09:30', 'a205')] },
-  { id: 'inf225-sb', materiaId: 'inf225', grupo: 'SB', docenteId: 'd-suarez', aulaId: 'lab4', cupo: 30, cohortes: ['s3', 's5'], limite: 26,
-    horario: [b(MA, '18:15', '19:45', 'lab4'), b(J, '18:15', '19:45', 'lab4', 'practica')] },
-  { id: 'inf310-sa', materiaId: 'inf310', grupo: 'SA', docenteId: 'd-rojas', aulaId: 'a236', cupo: 45, cohortes: ['s5'],
-    horario: [b(L, '10:00', '11:30', 'a236'), b(MI, '10:00', '11:30', 'a236')] },
-  { id: 'inf320-sa', materiaId: 'inf320', grupo: 'SA', docenteId: 'd-saucedo', aulaId: 'a236', cupo: 45, cohortes: ['s5'],
-    horario: [b(MA, '10:00', '11:30', 'a236'), b(J, '10:00', '11:30', 'a236')] },
-  { id: 'inf110-sa', materiaId: 'inf110', grupo: 'SA', docenteId: 'd-vargas', aulaId: 'lab4', cupo: 30, cohortes: ['s1'],
-    horario: [b(L, '14:00', '15:30', 'lab4'), b(MI, '14:00', '15:30', 'lab4'), b(V, '14:00', '15:30', 'lab4', 'practica')] },
-  { id: 'com210-sa', materiaId: 'com210', grupo: 'SA', docenteId: 'd-justiniano', aulaId: 'a110', cupo: 60, cohortes: ['c2'],
-    horario: [b(L, '19:00', '20:30', 'a110'), b(MI, '19:00', '20:30', 'a110')] },
-  { id: 'com220-sa', materiaId: 'com220', grupo: 'SA', docenteId: 'd-justiniano', aulaId: 'a110', cupo: 60, cohortes: ['c2'],
-    horario: [b(MA, '19:00', '20:30', 'a110'), b(J, '19:00', '20:30', 'a110')] },
+/** Paralelos de la gestión: inicial y primaria por la mañana, secundaria por la tarde. */
+export const PARALELOS = [
+  { id: 'ini2a', nivel: 'inicial', grado: 2, letra: 'A', turno: 'manana', maestroId: 'm-flores', aula: 'Aula 1', cantidad: 18 },
+  { id: 'pri1a', nivel: 'primaria', grado: 1, letra: 'A', turno: 'manana', maestroId: 'm-mamani', aula: 'Aula 4', cantidad: 22 },
+  { id: 'pri3a', nivel: 'primaria', grado: 3, letra: 'A', turno: 'manana', maestroId: 'm-justiniano', aula: 'Aula 6', cantidad: 24 },
+  { id: 'pri6a', nivel: 'primaria', grado: 6, letra: 'A', turno: 'manana', maestroId: 'm-gutierrez', aula: 'Aula 9', cantidad: 25 },
+  { id: 'sec1a', nivel: 'secundaria', grado: 1, letra: 'A', turno: 'tarde', maestroId: 'm-quispe', aula: 'Aula 4', cantidad: 26 },
+  { id: 'sec4a', nivel: 'secundaria', grado: 4, letra: 'A', turno: 'tarde', maestroId: 'm-roca', aula: 'Aula 7', cantidad: 25 },
+  { id: 'sec6a', nivel: 'secundaria', grado: 6, letra: 'A', turno: 'tarde', maestroId: 'm-vargas', aula: 'Aula 9', cantidad: 23 },
 ];
 
-/** Cohortes de estudiantes: carrera, cantidad y prefijo de código. */
-export const COHORTES = [
-  { id: 's1', carreraId: 'sis', cantidad: 14, ingreso: 26 },
-  { id: 's3', carreraId: 'sis', cantidad: 16, ingreso: 25 },
-  { id: 's5', carreraId: 'sis', cantidad: 14, ingreso: 24 },
-  { id: 'c2', carreraId: 'com', cantidad: 12, ingreso: 25 },
+export const NOMBRES_F = [
+  'Valentina', 'Camila', 'Sofía', 'Isabella', 'Luciana', 'Mariana', 'Daniela', 'Fernanda', 'Gabriela', 'Jimena', 'Nicole', 'Paola',
+  'Ana Belén', 'Micaela', 'Andrea', 'Wara', 'Abigail', 'Antonella', 'Ximena', 'Rocío', 'Alejandra', 'Naira', 'Belén', 'Zoe',
 ];
 
-export const NOMBRES = [
-  'Ana Lucía', 'Andrés', 'Bruno', 'Camila', 'Carla', 'Daniel', 'Daniela', 'Diego', 'Emilio', 'Fernanda', 'Gabriel', 'Isabel',
-  'Jimena', 'Joaquín', 'Jorge', 'José Luis', 'Laura', 'Lucía', 'Luis Fernando', 'Mariana', 'Mateo', 'Natalia', 'Pablo', 'Paola',
-  'Rodrigo', 'Santiago', 'Sebastián', 'Sofía', 'Valentina', 'Valeria', 'Ximena', 'Yuliana',
+export const NOMBRES_M = [
+  'Mateo', 'Santiago', 'Sebastián', 'Thiago', 'Matías', 'Joaquín', 'Diego', 'Gael', 'Adrián', 'Bruno', 'Daniel', 'Leonardo',
+  'José Luis', 'Juan Pablo', 'Rodrigo', 'Mauricio', 'Alejandro', 'Emiliano', 'Kevin', 'Iván', 'Samuel', 'Andrés', 'Tupac', 'Fabricio',
 ];
+
+export const ADULTOS_F = ['Rosa', 'María', 'Elena', 'Patricia', 'Sandra', 'Carmen', 'Julia', 'Silvia', 'Mónica', 'Verónica', 'Teresa', 'Norma'];
+export const ADULTOS_M = ['Juan', 'Carlos', 'Luis', 'Jorge', 'Mario', 'Roberto', 'Víctor', 'Freddy', 'Edwin', 'Germán', 'Óscar', 'René'];
 
 export const APELLIDOS = [
-  'Áñez', 'Antelo', 'Arteaga', 'Ávila', 'Céspedes', 'Chávez', 'Cuéllar', 'Durán', 'Ferrufino', 'Flores', 'Gutiérrez', 'Hinojosa',
-  'Justiniano', 'Lino', 'Melgar', 'Mercado', 'Montero', 'Moreno', 'Ortiz', 'Paz', 'Peña', 'Ribera', 'Rivero', 'Roca', 'Rojas',
-  'Saavedra', 'Salvatierra', 'Saucedo', 'Suárez', 'Terrazas', 'Vaca', 'Velasco', 'Zambrana', 'Zeballos',
+  'Aguilera', 'Antelo', 'Arteaga', 'Ávila', 'Céspedes', 'Chávez', 'Choque', 'Condori', 'Cuéllar', 'Durán', 'Flores', 'Gutiérrez',
+  'Justiniano', 'Lino', 'Mamani', 'Melgar', 'Mercado', 'Montero', 'Moreno', 'Ortiz', 'Paz', 'Peña', 'Quispe', 'Ribera', 'Rivero',
+  'Roca', 'Rojas', 'Saavedra', 'Salvatierra', 'Suárez', 'Terrazas', 'Vaca', 'Velasco', 'Zambrana', 'Zeballos', 'Ticona',
 ];
 
-export const MOTIVOS_LICENCIA = [
-  'Cita médica con certificado',
-  'Representación deportiva universitaria',
-  'Trámite académico en registro',
-  'Duelo familiar (certificado)',
-];
+export const NOTAS_LICENCIA = ['Cita médica', 'Malestar, avisó la madre', 'Viaje familiar', 'Trámite de documentos', 'Duelo familiar'];
+export const NOTAS_ATRASO = ['', '', '', 'Llegó 08:20', 'Transporte', ''];
+
+/** Domingo de Pascua (algoritmo de Meeus/Jones/Butcher). */
+export function pascua(anio) {
+  const a = anio % 19; const b = Math.floor(anio / 100); const c = anio % 100;
+  const d = Math.floor(b / 4); const e = b % 4; const f = Math.floor((b + 8) / 25);
+  const g = Math.floor((b - f + 1) / 3); const h = (19 * a + b - d - g + 15) % 30;
+  const i = Math.floor(c / 4); const k = c % 4; const l = (32 + 2 * e + 2 * i - h - k) % 7;
+  const m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const mes = Math.floor((h + l - 7 * m + 114) / 31);
+  const dia = ((h + l - 7 * m + 114) % 31) + 1;
+  return `${anio}-${String(mes).padStart(2, '0')}-${String(dia).padStart(2, '0')}`;
+}

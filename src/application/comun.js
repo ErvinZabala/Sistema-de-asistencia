@@ -1,11 +1,12 @@
 import { ErrorNoEncontrado } from '../domain/errores.js';
-import { EstadoExcepcion } from '../domain/entidades/SolicitudExcepcion.js';
+import { NIVELES, TURNOS } from '../domain/valores/Nivel.js';
+import { alertasDe } from '../domain/servicios/Asistencia.js';
 
-/** La universidad (esta versión trabaja con una sola institución). */
-export async function universidad(d) {
-  const [uni] = await d.instituciones.listar();
-  if (!uni) throw new ErrorNoEncontrado('No hay una universidad registrada.');
-  return uni;
+/** La unidad educativa (esta versión trabaja con una sola). */
+export async function unidad(d) {
+  const [u] = await d.unidades.listar();
+  if (!u) throw new ErrorNoEncontrado('No hay una unidad educativa registrada.');
+  return u;
 }
 
 export async function obtenerOFallar(repo, id, mensaje) {
@@ -14,73 +15,118 @@ export async function obtenerOFallar(repo, id, mensaje) {
   return entidad;
 }
 
-const intentar = (fn) => { try { return fn(); } catch { return null; } };
+export const porOrden = (a, b) => a.orden - b.orden;
 
-/** Carga un curso con todo su contexto académico. */
-export async function cargarCurso(d, cursoId) {
-  const curso = await obtenerOFallar(d.cursos, cursoId, 'No existe el curso seleccionado.');
-  const uni = await universidad(d);
-  const materia = uni.materia(curso.materiaId);
+/** Orden de las listas oficiales: por apellidos y nombres. */
+export const porApellidos = (a, b) => a.nombreCompleto.localeCompare(b.nombreCompleto, 'es');
+
+/**
+ * Todo lo que necesitan los reportes, cargado una sola vez.
+ * `historiales` agrupa las marcas de cada estudiante por fecha (una pasada por las listas).
+ */
+export async function cargarTodo(d) {
+  const [u, paralelos, maestros, estudiantes, listas, seguimientos, licencias] = await Promise.all([
+    unidad(d), d.paralelos.listar(), d.maestros.listar(), d.estudiantes.listar(), d.listas.listar(), d.seguimientos.listar(), d.licencias.listar(),
+  ]);
+  const historiales = new Map(estudiantes.map((e) => [e.id, []]));
+  listas.filter((l) => l.registrada).sort((a, b) => a.fecha.localeCompare(b.fecha)).forEach((l) => {
+    l.registros.forEach((r) => historiales.get(r.estudianteId)?.push({ fecha: l.fecha, estado: r.estado, nota: r.nota }));
+  });
+  const maestroPorId = new Map(maestros.map((m) => [m.id, m]));
   return {
-    curso,
-    uni,
-    materia,
-    carrera: uni.carrera(materia.carreraId),
-    periodo: uni.periodo(curso.periodoId),
-    docente: await d.docentes.obtenerPorId(curso.docenteId),
-    aula: curso.aulaId ? intentar(() => uni.aula(curso.aulaId)) : null,
+    unidad: u,
+    hoy: d.reloj.hoy(),
+    paralelos: paralelos.sort(porOrden),
+    paraleloPorId: new Map(paralelos.map((p) => [p.id, p])),
+    maestros,
+    maestroPorId,
+    estudiantes: estudiantes.sort(porApellidos),
+    listas,
+    listaPorId: new Map(listas.map((l) => [l.id, l])),
+    historiales,
+    seguimientos,
+    licencias,
   };
 }
 
-/** Inscripciones del curso; con fecha, solo las vigentes ese día. */
-export async function inscripcionesDe(d, cursoId, fecha = null) {
-  const todas = await d.inscripciones.listar({ cursoId });
-  return todas.filter((i) => (fecha ? i.vigenteEn(fecha) : i.activa));
+/** Alertas actuales de un estudiante activo (al día de hoy, con el trimestre vigente). */
+export function alertasActuales(todo, estudiante) {
+  if (!estudiante.activo) return [];
+  const trimestre = todo.unidad.trimestreVigente(todo.hoy);
+  return alertasDe(todo.historiales.get(estudiante.id) ?? [], todo.unidad.reglas, { hoy: todo.hoy, trimestre });
 }
 
-export async function excepcionesAprobadas(d, cursoId) {
-  const lista = await d.excepciones.listar({ cursoId, estado: EstadoExcepcion.APROBADA });
-  return new Set(lista.map((e) => e.estudianteId));
+export const seguimientoAbiertoDe = (todo, estudianteId) => todo.seguimientos.find((s) => s.estudianteId === estudianteId && s.abierto) ?? null;
+
+/** Lectivos del rango (hasta hoy) sin lista registrada para un paralelo. */
+export function listasPendientes(todo, paralelo, desde, hasta) {
+  const tope = hasta < todo.hoy ? hasta : todo.hoy;
+  const conEstudiantes = (f) => todo.estudiantes.some((e) => e.paraleloId === paralelo.id && e.vigenteEn(f));
+  return todo.unidad.diasLectivos(desde, tope)
+    .filter((f) => !todo.listaPorId.get(`${paralelo.id}:${f}`)?.registrada && conEstudiantes(f));
 }
 
 // ---------- DTOs: la presentación recibe objetos planos ----------
 
-export const dtoDocente = (doc) => (doc
-  ? { id: doc.id, nombre: doc.nombreCompleto, titulo: doc.titulo, nombres: doc.nombres, apellidos: doc.apellidos, correo: doc.correo, iniciales: doc.iniciales }
-  : { id: null, nombre: 'Sin docente', iniciales: '—' });
+export const dtoMaestro = (m) => (m
+  ? { id: m.id, nombre: m.nombreCompleto, nombres: m.nombres, apellidos: m.apellidos, iniciales: m.iniciales, especialidad: m.especialidad, telefono: m.telefono }
+  : { id: null, nombre: 'Sin asignar', iniciales: '—' });
+
+export const dtoParalelo = (p, maestro = null) => ({
+  id: p.id,
+  nombre: p.nombre,
+  nombreCompleto: p.nombreCompleto,
+  nivel: p.nivel,
+  nivelNombre: NIVELES[p.nivel].nombre,
+  nivelCorto: NIVELES[p.nivel].corto,
+  grado: p.grado,
+  letra: p.letra,
+  turno: p.turno,
+  turnoNombre: TURNOS[p.turno],
+  aula: p.aula,
+  maestro: dtoMaestro(maestro),
+});
 
 export const dtoEstudiante = (e) => ({
   id: e.id,
-  codigo: e.codigo,
+  rude: e.rude,
   nombre: e.nombreCompleto,
   nombres: e.nombres,
   apellidos: e.apellidos,
   iniciales: e.iniciales,
-  carreraId: e.carreraId,
-  correo: e.correo,
+  fechaNacimiento: e.fechaNacimiento,
+  paraleloId: e.paraleloId,
+  ingreso: e.ingreso,
+  retiro: e.retiro,
   activo: e.activo,
+  tutor: { ...e.tutor },
 });
 
-export function dtoCurso({ curso, uni, materia, carrera, periodo, docente, aula }) {
-  const nombreAula = (id) => (id ? intentar(() => uni.aula(id))?.nombre ?? null : null);
-  return {
-    id: curso.id,
-    grupo: curso.grupo,
-    sigla: materia.sigla,
-    materia: materia.nombre,
-    semestre: materia.semestre,
-    carrera: carrera.nombre,
-    carreraId: carrera.id,
-    facultad: carrera.facultad,
-    periodo: { ...periodo },
-    docente: dtoDocente(docente),
-    aula: aula ? { id: aula.id, nombre: aula.nombre, capacidad: aula.capacidad } : null,
-    cupo: curso.cupo,
-    horario: curso.horario.map((b) => ({ ...b.aPlano(), nombreDia: b.nombreDia, aula: nombreAula(b.aulaId) ?? aula?.nombre ?? null })),
-  };
-}
+export const dtoTrimestre = (t) => (t ? { ...t, nombre: `${['', 'Primer', 'Segundo', 'Tercer'][t.numero]} trimestre`, cerrado: Boolean(t.cerradoEn) } : null);
 
-export const dtoPolitica = (politica) => politica.aPlano();
+export const dtoUnidad = (u) => ({
+  id: u.id,
+  nombre: u.nombre,
+  codigoSie: u.codigoSie,
+  distrito: u.distrito,
+  director: u.director,
+  regente: u.regente,
+  gestion: u.gestion,
+  inicio: u.inicio,
+  fin: u.fin,
+  trimestres: u.trimestres.map(dtoTrimestre),
+  noLectivos: u.noLectivos,
+  reglas: u.reglas.aPlano(),
+});
 
-/** Orden alfabético oficial por apellidos. */
-export const porApellidos = (a, b) => a.nombre.localeCompare(b.nombre, 'es');
+export const dtoSeguimiento = (s) => ({
+  id: s.id,
+  estudianteId: s.estudianteId,
+  abiertoEn: s.abiertoEn,
+  abiertoPor: s.abiertoPor,
+  motivo: s.motivo,
+  abierto: s.abierto,
+  acciones: s.acciones,
+  ultimaAccion: s.ultimaAccion,
+  cierre: s.cierre,
+});
