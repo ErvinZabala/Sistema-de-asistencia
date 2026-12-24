@@ -1,5 +1,7 @@
 # Asistencia escolar
 
+**[Probar la demo en línea](https://asistencia-escolar-one.vercel.app)** (datos ficticios; los cambios se guardan solo en tu navegador).
+
 > Registro y seguimiento de la asistencia para **unidades educativas de Bolivia**, de **inicial, primaria y secundaria**. La maestra o el maestro pasa lista a su paralelo cada día. Regencia ve quién faltó, recibe alertas cuando un estudiante deja de venir y anota cada contacto con la familia. Dirección revisa el **centralizador trimestral** por nivel y cierra el trimestre.
 >
 > Está hecho en JavaScript puro con **Arquitectura Cebolla (Onion Architecture)** e inyección de dependencias. No tiene dependencias ni paso de compilación, y lo cubren **102 pruebas automatizadas**.
